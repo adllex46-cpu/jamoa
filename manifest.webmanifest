@@ -1,0 +1,10 @@
+{
+  "id": "./", "name": "JAMOA", "short_name": "JAMOA", "description": "ADL LEX jamoa boshqaruv tizimi",
+  "lang": "uz", "start_url": "./", "scope": "./", "display": "standalone",
+  "background_color": "#f5f7fb", "theme_color": "#0b1a33",
+  "icons": [
+    { "src": "icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icon-mask.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

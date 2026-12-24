@@ -1,0 +1,496 @@
+/**
+ * JAMOA serveri. ADL LEX Google hisobida ishlaydi.
+ * Baza: Drive'dagi "JAMOA" papkasi ichidagi "JAMOA baza" jadvali. Fayllar: shu papkadagi "Fayllar".
+ * Bir marta "ornatish" funksiyasi ishga tushiriladi.
+ */
+const JADVAL = {
+  Xodimlar: ['id', 'ism', 'familiya', 'email', 'telefon', 'lavozim', 'rol', 'faol', 'yaratilgan'],
+  Vazifalar: ['id', 'nom', 'tavsif', 'kategoriya', 'muhimlik', 'holat', 'masullar', 'boshlanish', 'muddat', 'jarayon',
+    'rahbar_izohi', 'qaytarish_sababi', 'yaratgan', 'yaratilgan', 'topshirilgan', 'tasdiqlangan'],
+  Izohlar: ['id', 'vazifa', 'muallif', 'matn', 'yaratilgan'],
+  Fayllar: ['id', 'vazifa', 'yuklagan', 'nom', 'hajm', 'turi', 'drive_id', 'yaratilgan'],
+  Bildirishnomalar: ['id', 'kimga', 'vazifa', 'tur', 'sarlavha', 'matn', 'yaratilgan', 'oqilgan'],
+  Tarix: ['id', 'kim', 'vazifa', 'amal', 'tafsilot', 'yaratilgan'],
+};
+const BELGI = { Xodimlar: 'X', Vazifalar: 'V', Izohlar: 'I', Fayllar: 'F', Bildirishnomalar: 'B', Tarix: 'T' };
+const SESSIYA_KUN = 90;
+const FAYL_MB = 10;
+const SAYT = 'https://adllex46-cpu.github.io/jamoa/';
+const PUSH_MANZIL = /^https:\/\/(fcm\.googleapis\.com|[a-z0-9-]+\.push\.services\.mozilla\.com|updates\.push\.services\.mozilla\.com|[a-z0-9.-]+\.notify\.windows\.com|web\.push\.apple\.com|[a-z0-9-]+\.push\.apple\.com)\//;
+
+const xossa_ = () => PropertiesService.getScriptProperties();
+const kesh_ = () => CacheService.getScriptCache();
+const hozir_ = () => new Date().toISOString();
+const Xato = class extends Error {};
+
+/* ---------- O'rnatish ---------- */
+function ornatish() {
+  const p = xossa_();
+  const eski = p.getProperty('PAPKA');
+  let papka = null;
+  if (eski) { try { papka = DriveApp.getFolderById(eski); if (papka.isTrashed()) papka = null; } catch (e) { papka = null; } }
+  if (!papka) papka = DriveApp.createFolder('JAMOA');
+  if (papka.getName() !== 'JAMOA') papka.setName('JAMOA');
+  p.setProperty('PAPKA', papka.getId());
+  if (!p.getProperty('BAZA')) {
+    const k = SpreadsheetApp.create('JAMOA baza');
+    DriveApp.getFileById(k.getId()).moveTo(papka);
+    p.setProperty('BAZA', k.getId());
+  }
+  if (!p.getProperty('FAYLLAR')) p.setProperty('FAYLLAR', papka.createFolder('Fayllar').getId());
+  if (!p.getProperty('ARXIV')) p.setProperty('ARXIV', papka.createFolder('Zaxira nusxalar').getId());
+  const kitob = SpreadsheetApp.openById(p.getProperty('BAZA'));
+  Object.keys(JADVAL).forEach((n) => {
+    if (kitob.getSheetByName(n)) return;
+    const s = kitob.insertSheet(n);
+    s.getRange(1, 1, 1, JADVAL[n].length).setValues([JADVAL[n]]).setFontWeight('bold').setBackground('#2457d6').setFontColor('#ffffff');
+    s.setFrozenRows(1);
+  });
+  kitob.getSheets().forEach((s) => { if (!JADVAL[s.getName()] && s.getLastRow() === 0) kitob.deleteSheet(s); });
+  const egasi = Session.getEffectiveUser().getEmail().toLowerCase();
+  if (!oqi_('Xodimlar').some((x) => x.email === egasi)) {
+    qosh_('Xodimlar', { ism: 'ADL', familiya: 'LEX', email: egasi, telefon: '', lavozim: 'Jamoa rahbari', rol: 'ADMIN', faol: 'ha', yaratilgan: hozir_() });
+  }
+  if (!p.getProperty('VAPID_D')) {
+    const k = vapidKalit_();
+    p.setProperties({ VAPID_D: k.d, VAPID_PUB: k.pub, VAPID_EMAIL: egasi });
+  }
+  p.deleteProperty('KALIT');
+  ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
+  ScriptApp.newTrigger('kunlik').timeBased().everyDays(1).atHour(21).inTimezone('Asia/Tashkent').create();
+  kesh_().remove('XODIMLAR');
+  MailApp.getRemainingDailyQuota();
+  console.log('Tayyor. Papka: ' + papka.getUrl());
+}
+
+/* Har kuni: baza nusxasi (30 kun), eskirgan sessiyalarni tozalash. */
+function kunlik() {
+  const p = xossa_();
+  const arxiv = DriveApp.getFolderById(p.getProperty('ARXIV'));
+  const kun = (d) => Utilities.formatDate(d, 'Asia/Tashkent', 'yyyy-MM-dd');
+  const nom = 'JAMOA baza ' + kun(new Date());
+  if (!arxiv.getFilesByName(nom).hasNext()) DriveApp.getFileById(p.getProperty('BAZA')).makeCopy(nom, arxiv);
+  const chegara = kun(new Date(Date.now() - 30 * 864e5));
+  const it = arxiv.getFiles();
+  while (it.hasNext()) {
+    const f = it.next(), m = /^JAMOA baza (\d{4}-\d\d-(\d\d))$/.exec(f.getName());
+    if (m && m[1] < chegara && m[2] !== '01') f.setTrashed(true);
+  }
+  const h = p.getProperties();
+  Object.keys(h).forEach((k) => { if (k.indexOf('S_') === 0 && JSON.parse(h[k]).tugash < Date.now()) p.deleteProperty(k); });
+}
+
+/* ---------- Jadval bilan ishlash ---------- */
+let KITOB_ = null;
+const OQILGAN_ = {};
+function varaq_(n) {
+  if (!KITOB_) KITOB_ = SpreadsheetApp.openById(xossa_().getProperty('BAZA'));
+  return KITOB_.getSheetByName(n);
+}
+const matn_ = (v) => (v instanceof Date ? v.toISOString() : v === null || v === undefined ? '' : String(v));
+function oqi_(n) {
+  if (OQILGAN_[n]) return OQILGAN_[n];
+  const q = varaq_(n).getDataRange().getValues(), bosh = q.shift().map(String);
+  const r = [];
+  q.forEach((v, i) => {
+    const o = { _q: i + 2 };
+    bosh.forEach((b, j) => { if (b) o[b] = matn_(v[j]); });
+    if (o.id) r.push(o);
+  });
+  return (OQILGAN_[n] = r);
+}
+// Boshidagi apostrof Sheets'ga "bu matn" deydi: sana va formula o'zgarib ketmaydi.
+const yacheyka_ = (v) => { const s = matn_(v); return s === '' ? '' : "'" + s.slice(0, 45000); };
+function qosh_(n, o) {
+  const hammasi = oqi_(n), p = xossa_(), k = 'N_' + n;
+  const eng = hammasi.reduce((m, x) => Math.max(m, Number(x.id.slice(1)) || 0), Number(p.getProperty(k)) || 0) + 1;
+  p.setProperty(k, String(eng));
+  const y = Object.assign({}, o, { id: BELGI[n] + eng }), s = varaq_(n), q = s.getLastRow() + 1;
+  if (q > s.getMaxRows()) s.insertRowsAfter(s.getMaxRows(), 200);
+  s.getRange(q, 1, 1, JADVAL[n].length).setValues([JADVAL[n].map((b) => yacheyka_(y[b]))]);
+  JADVAL[n].forEach((b) => { y[b] = matn_(y[b]); });
+  y._q = q;
+  hammasi.push(y);
+  return y;
+}
+function yangila_(n, o, farq) {
+  Object.keys(farq).forEach((k) => { o[k] = matn_(farq[k]); });
+  varaq_(n).getRange(o._q, 1, 1, JADVAL[n].length).setValues([JADVAL[n].map((b) => yacheyka_(o[b]))]);
+  return o;
+}
+function ochir_(n, shart) {
+  const q = oqi_(n).filter(shart).map((x) => x._q).sort((a, b) => b - a);
+  q.forEach((i) => varaq_(n).deleteRow(i));
+  delete OQILGAN_[n];
+}
+const top_ = (n, id) => oqi_(n).find((x) => x.id === id);
+
+/* ---------- Kirish ---------- */
+function xesh_(s) {
+  return Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, s, Utilities.Charset.UTF_8)
+    .map((b) => ('0' + (b & 255).toString(16)).slice(-2)).join('');
+}
+const tasodif_ = () => xesh_(Utilities.getUuid() + Utilities.getUuid() + Utilities.getUuid());
+const email_ = (s) => String(s || '').trim().toLowerCase().slice(0, 200);
+
+function kodYubor_(b) {
+  const e = email_(b.email), k = kesh_();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Xato("Email noto'g'ri yozilgan.");
+  const x = oqi_('Xodimlar').find((y) => y.email.toLowerCase() === e && y.faol === 'ha');
+  const h = xesh_(e);
+  if (x && !k.get('R_' + h)) {
+    const soni = Number(k.get('H_' + h)) || 0;
+    if (soni < 6) {
+      const kod = ('000000' + (parseInt(tasodif_().slice(0, 12), 16) % 1000000)).slice(-6);
+      k.put('R_' + h, '1', 45);
+      k.put('H_' + h, String(soni + 1), 3600);
+      k.put('K_' + h, JSON.stringify({ x: xesh_(h + kod), n: 0 }), 600);
+      MailApp.sendEmail({ to: e, name: 'JAMOA', subject: 'JAMOA kirish kodi: ' + kod,
+        body: 'Kirish kodi: ' + kod + '\n\nKod 10 daqiqa amal qiladi. Uni hech kimga bermang.\nAgar siz so\'ramagan bo\'lsangiz, bu xatga e\'tibor bermang.' });
+    }
+  }
+  return { yuborildi: true }; // email ro'yxatda bor-yo'qligini oshkor qilmaymiz
+}
+function kir_(b) {
+  const h = xesh_(email_(b.email)), k = kesh_(), y = JSON.parse(k.get('K_' + h) || 'null');
+  if (!y || y.n >= 5) throw new Xato("Kod eskirgan. Yangi kod so'rang.");
+  if (y.x !== xesh_(h + String(b.kod || '').replace(/\D/g, ''))) {
+    y.n++; k.put('K_' + h, JSON.stringify(y), 600);
+    throw new Xato("Kod noto'g'ri.");
+  }
+  k.remove('K_' + h);
+  const x = oqi_('Xodimlar').find((z) => xesh_(z.email.toLowerCase()) === h && z.faol === 'ha');
+  if (!x) throw new Xato('Hisob faol emas.');
+  const token = tasodif_();
+  xossa_().setProperty('S_' + xesh_(token), JSON.stringify({ x: x.id, tugash: Date.now() + SESSIYA_KUN * 864e5 }));
+  return { token: token };
+}
+function kim_(token) {
+  if (!token) throw new Xato('KIRISH');
+  const h = xesh_(String(token)), k = kesh_();
+  let s = k.get('S_' + h);
+  if (!s) { s = xossa_().getProperty('S_' + h); if (s) k.put('S_' + h, s, 600); }
+  s = s && JSON.parse(s);
+  if (!s || s.tugash < Date.now()) throw new Xato('KIRISH');
+  let r = k.get('XODIMLAR');
+  if (!r) { r = JSON.stringify(oqi_('Xodimlar')); if (r.length < 90000) k.put('XODIMLAR', r, 600); }
+  const x = JSON.parse(r).find((y) => y.id === s.x);
+  if (!x || x.faol !== 'ha') throw new Xato('KIRISH');
+  x.admin = x.rol === 'ADMIN';
+  x.sessiya = h;
+  return x;
+}
+function sessiyalarniYop_(id) {
+  const p = xossa_(), h = p.getProperties();
+  Object.keys(h).forEach((k) => {
+    if ((k.indexOf('S_') === 0 || k.indexOf('P_') === 0) && JSON.parse(h[k]).x === id) { p.deleteProperty(k); kesh_().remove(k); }
+  });
+}
+
+/* ---------- So'rovlar ---------- */
+function doGet() { return javob_({ ok: true, nom: 'JAMOA' }); }
+function doPost(e) {
+  let b;
+  try { b = JSON.parse(e.postData.contents); } catch (x) { return javob_({ ok: false, xato: "So'rov noto'g'ri." }); }
+  try {
+    if (b.amal === 'kod') return javob_({ ok: true, r: qulfda_(() => kodYubor_(b)) });
+    if (b.amal === 'kir') return javob_({ ok: true, r: qulfda_(() => kir_(b)) });
+    const men = kim_(b.token);
+    const bormi = (o) => Object.prototype.hasOwnProperty.call(o, b.amal);
+    if (bormi(OQISH)) return javob_({ ok: true, r: OQISH[b.amal](b, men) });
+    if (!bormi(YOZISH)) throw new Xato("Noma'lum amal.");
+    NAVBAT_.length = 0;
+    const r = qulfda_(() => { const j = YOZISH[b.amal](b, men); versiya_(true); return j; });
+    try { xabarTarqat_(); } catch (x) { console.error(x); }
+    return javob_({ ok: true, r: r || {} });
+  } catch (x) {
+    if (!(x instanceof Xato)) console.error(x && x.stack || x);
+    return javob_({ ok: false, xato: x instanceof Xato ? x.message : 'Serverda xato. Birozdan keyin qayta urining.' });
+  }
+}
+const javob_ = (o) => ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+function qulfda_(f) {
+  const q = LockService.getScriptLock();
+  if (!q.tryLock(20000)) throw new Xato('Tizim band. Qayta urinib ko\'ring.');
+  try { const r = f(); SpreadsheetApp.flush(); return r; } finally { q.releaseLock(); }
+}
+function versiya_(yangi) {
+  const k = kesh_();
+  let v = yangi ? null : k.get('VER');
+  if (!v) { v = String(Date.now()); k.put('VER', v, 21600); }
+  return v;
+}
+const masul_ = (v) => v.masullar.split(',').filter(Boolean);
+const korinadi_ = (v, men) => men.admin || masul_(v).indexOf(men.id) >= 0;
+const toza_ = (o) => { const c = Object.assign({}, o); delete c._q; delete c.drive_id; return c; };
+
+const OQISH = {
+  yangimi: () => ({ ver: versiya_() }),
+  hammasi: (b, men) => {
+    const ver = versiya_();
+    const vz = oqi_('Vazifalar').filter((v) => korinadi_(v, men)), bor = {};
+    vz.forEach((v) => { bor[v.id] = 1; });
+    const oxiri = (n, f, k) => oqi_(n).filter(f).slice(-k).reverse().map(toza_);
+    return {
+      ver: ver, men: { id: men.id, admin: men.admin, email: men.email }, vapid: xossa_().getProperty('VAPID_PUB'),
+      xodimlar: oqi_('Xodimlar').map((x) => (men.admin ? toza_(x) : { id: x.id, ism: x.ism, familiya: x.familiya, lavozim: x.lavozim, rol: x.rol, faol: x.faol })),
+      vazifalar: vz.map(toza_),
+      izohlar: oqi_('Izohlar').filter((i) => bor[i.vazifa]).map(toza_),
+      fayllar: oqi_('Fayllar').filter((i) => bor[i.vazifa]).map(toza_),
+      xabarlar: oxiri('Bildirishnomalar', (x) => x.kimga === men.id, 100),
+      tarix: men.admin ? oxiri('Tarix', () => true, 300) : [],
+    };
+  },
+  // Service worker push kelganda shu yerdan matnni oladi.
+  push: (b, men) => oqi_('Bildirishnomalar').filter((x) => x.kimga === men.id && !x.oqilgan && x.yaratilgan > String(b.keyin || '')).slice(-5).map(toza_),
+  faylOl: (b, men) => {
+    const f = top_('Fayllar', b.id), v = f && top_('Vazifalar', f.vazifa);
+    if (!v || !korinadi_(v, men)) throw new Xato('Fayl topilmadi.');
+    const m = DriveApp.getFileById(f.drive_id).getBlob();
+    return { nom: f.nom, turi: f.turi, b64: Utilities.base64Encode(m.getBytes()) };
+  },
+};
+
+const ism_ = (x) => (x.ism + ' ' + x.familiya).trim();
+const kes_ = (s, n) => String(s === null || s === undefined ? '' : s).trim().slice(0, n);
+const adminmi_ = (men) => { if (!men.admin) throw new Xato("Bu ish uchun rahbar huquqi kerak."); };
+function sana_(s) {
+  if (!s) return '';
+  const d = new Date(s);
+  if (isNaN(d)) throw new Xato("Sana noto'g'ri.");
+  return d.toISOString();
+}
+function vazifa_(id, men) {
+  const v = top_('Vazifalar', id);
+  if (!v || !korinadi_(v, men)) throw new Xato('Vazifa topilmadi.');
+  return v;
+}
+function vazifaMaydon_(b) {
+  const nom = kes_(b.nom, 300);
+  if (!nom) throw new Xato('Vazifa nomini yozing.');
+  const faol = {};
+  oqi_('Xodimlar').forEach((x) => { if (x.faol === 'ha') faol[x.id] = 1; });
+  const m = (Array.isArray(b.masullar) ? b.masullar : []).filter((x, i, a) => faol[x] && a.indexOf(x) === i);
+  if (!m.length) throw new Xato("Kamida bitta mas'ul xodimni tanlang.");
+  const muddat = sana_(b.muddat), bosh = sana_(b.boshlanish) || hozir_();
+  if (!muddat) throw new Xato('Muddatni belgilang.');
+  if (muddat <= bosh) throw new Xato('Muddat boshlanishdan keyin bo\'lishi kerak.');
+  return { nom: nom, tavsif: kes_(b.tavsif, 8000), kategoriya: kes_(b.kategoriya, 60) || 'Umumiy',
+    muhimlik: ['YUQORI', 'ORTA', 'PAST'].indexOf(b.muhimlik) >= 0 ? b.muhimlik : 'ORTA',
+    masullar: m.join(','), boshlanish: bosh, muddat: muddat, rahbar_izohi: kes_(b.rahbar_izohi, 4000) };
+}
+const tarix_ = (men, v, amal, t) => qosh_('Tarix', { kim: men.id, vazifa: v ? v.id : '', amal: amal, tafsilot: t || (v ? v.nom : ''), yaratilgan: hozir_() });
+const adminlar_ = () => oqi_('Xodimlar').filter((x) => x.rol === 'ADMIN' && x.faol === 'ha').map((x) => x.id);
+
+const YOZISH = {
+  vazifaYarat: (b, men) => {
+    adminmi_(men);
+    const v = qosh_('Vazifalar', Object.assign(vazifaMaydon_(b), { holat: 'JARAYONDA', jarayon: '0', yaratgan: men.id, yaratilgan: hozir_() }));
+    tarix_(men, v, 'Vazifa berildi');
+    bildir_(masul_(v), men, v, 'yangi', 'Sizga yangi vazifa keldi', v.nom);
+    return { id: v.id };
+  },
+  vazifaTahrir: (b, men) => {
+    adminmi_(men);
+    const v = vazifa_(b.id, men), eski = masul_(v), eskiMuddat = v.muddat;
+    yangila_('Vazifalar', v, vazifaMaydon_(b));
+    tarix_(men, v, 'Vazifa tahrirlandi');
+    bildir_(masul_(v).filter((x) => eski.indexOf(x) < 0), men, v, 'yangi', 'Sizga yangi vazifa keldi', v.nom);
+    if (eskiMuddat !== v.muddat) bildir_(masul_(v).filter((x) => eski.indexOf(x) >= 0), men, v, 'muddat', "Vazifa muddati o'zgardi", v.nom);
+  },
+  vazifaOchir: (b, men) => {
+    adminmi_(men);
+    const v = vazifa_(b.id, men);
+    oqi_('Fayllar').filter((f) => f.vazifa === v.id).forEach((f) => { try { DriveApp.getFileById(f.drive_id).setTrashed(true); } catch (e) {} });
+    ['Izohlar', 'Fayllar', 'Bildirishnomalar'].forEach((n) => ochir_(n, (x) => x.vazifa === v.id));
+    ochir_('Vazifalar', (x) => x.id === v.id);
+    tarix_(men, null, "Vazifa o'chirildi", v.nom);
+  },
+  jarayon: (b, men) => {
+    const v = vazifa_(b.id, men), n = Math.round(Number(b.jarayon));
+    if (v.holat !== 'JARAYONDA') throw new Xato('Bu vazifa hozir jarayonda emas.');
+    if (!(n >= 0 && n <= 100)) throw new Xato("Foiz noto'g'ri.");
+    yangila_('Vazifalar', v, { jarayon: n });
+  },
+  topshir: (b, men) => {
+    const v = vazifa_(b.id, men);
+    if (v.holat !== 'JARAYONDA') throw new Xato('Bu vazifa hozir jarayonda emas.');
+    yangila_('Vazifalar', v, { holat: 'TEKSHIRUVDA', jarayon: 100, topshirilgan: hozir_(), tasdiqlangan: '' });
+    if (kes_(b.izoh, 4000)) qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: kes_(b.izoh, 4000), yaratilgan: hozir_() });
+    tarix_(men, v, 'Vazifa bajarildi');
+    bildir_(adminlar_(), men, v, 'bajarildi', 'Vazifa bajarildi', ism_(men) + ': ' + v.nom);
+  },
+  tasdiqla: (b, men) => {
+    adminmi_(men);
+    const v = vazifa_(b.id, men);
+    if (v.holat !== 'TEKSHIRUVDA') throw new Xato('Vazifa hali topshirilmagan.');
+    yangila_('Vazifalar', v, { holat: 'BAJARILDI', tasdiqlangan: hozir_() });
+    tarix_(men, v, 'Vazifa tasdiqlandi');
+    bildir_(masul_(v), men, v, 'tasdiq', 'Vazifa tasdiqlandi', v.nom);
+  },
+  qaytar: (b, men) => {
+    adminmi_(men);
+    const v = vazifa_(b.id, men), s = kes_(b.sabab, 4000);
+    if (['TEKSHIRUVDA', 'BAJARILDI', 'BEKOR'].indexOf(v.holat) < 0) throw new Xato('Vazifa allaqachon jarayonda.');
+    if (!s) throw new Xato('Sababini yozing.');
+    yangila_('Vazifalar', v, { holat: 'JARAYONDA', jarayon: 0, qaytarish_sababi: s, topshirilgan: '', tasdiqlangan: '' });
+    tarix_(men, v, 'Qayta ishlashga qaytarildi');
+    bildir_(masul_(v), men, v, 'qaytdi', 'Vazifa qayta ishlashga qaytdi', v.nom + ': ' + s);
+  },
+  bekor: (b, men) => {
+    adminmi_(men);
+    const v = vazifa_(b.id, men);
+    yangila_('Vazifalar', v, { holat: 'BEKOR' });
+    tarix_(men, v, 'Vazifa bekor qilindi');
+    bildir_(masul_(v), men, v, 'bekor', 'Vazifa bekor qilindi', v.nom);
+  },
+  izoh: (b, men) => {
+    const v = vazifa_(b.id, men), m = kes_(b.matn, 4000);
+    if (!m) throw new Xato('Izoh yozing.');
+    qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: m, yaratilgan: hozir_() });
+    bildir_(masul_(v).concat(adminlar_()), men, v, 'izoh', 'Yangi izoh: ' + v.nom, ism_(men) + ': ' + m.slice(0, 200));
+  },
+  faylYukla: (b, men) => {
+    const v = vazifa_(b.id, men), nom = kes_(b.nom, 180).replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim() || 'fayl';
+    const m = Utilities.base64Decode(String(b.b64 || ''));
+    if (!m.length) throw new Xato("Fayl bo'sh.");
+    if (m.length > FAYL_MB * 1048576) throw new Xato('Fayl ' + FAYL_MB + ' MB dan katta.');
+    const ildiz = DriveApp.getFolderById(xossa_().getProperty('FAYLLAR'));
+    const pn = (v.id + ' ' + v.nom).replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').slice(0, 120).trim();
+    const bor = ildiz.searchFolders("title contains '" + v.id + " '");
+    let papka = null;
+    while (bor.hasNext()) { const f = bor.next(); if (f.getName().indexOf(v.id + ' ') === 0) { papka = f; break; } }
+    if (!papka) papka = ildiz.createFolder(pn);
+    const turi = /^[\w.+-]+\/[\w.+-]+$/.test(b.turi || '') ? b.turi : 'application/octet-stream';
+    const f = papka.createFile(Utilities.newBlob(m, turi, nom));
+    qosh_('Fayllar', { vazifa: v.id, yuklagan: men.id, nom: nom, hajm: m.length, turi: turi, drive_id: f.getId(), yaratilgan: hozir_() });
+    tarix_(men, v, 'Fayl biriktirildi', nom);
+    bildir_(masul_(v).concat(adminlar_()), men, v, 'fayl', 'Yangi fayl: ' + v.nom, ism_(men) + ': ' + nom);
+  },
+  faylOchir: (b, men) => {
+    const f = top_('Fayllar', b.id);
+    if (!f) throw new Xato('Fayl topilmadi.');
+    vazifa_(f.vazifa, men);
+    if (!men.admin && f.yuklagan !== men.id) throw new Xato("Faqat o'zingiz yuklagan faylni o'chira olasiz.");
+    try { DriveApp.getFileById(f.drive_id).setTrashed(true); } catch (e) {}
+    ochir_('Fayllar', (x) => x.id === f.id);
+  },
+  xodimSaqla: (b, men) => {
+    adminmi_(men);
+    const e = email_(b.email), x = b.id ? top_('Xodimlar', b.id) : null;
+    if (b.id && !x) throw new Xato('Xodim topilmadi.');
+    if (!kes_(b.ism, 80)) throw new Xato('Ismni yozing.');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Xato("Email noto'g'ri yozilgan.");
+    if (oqi_('Xodimlar').some((y) => y.email.toLowerCase() === e && y !== x)) throw new Xato('Bu email boshqa xodimda bor.');
+    const y = { ism: kes_(b.ism, 80), familiya: kes_(b.familiya, 80), email: e, telefon: kes_(b.telefon, 40),
+      lavozim: kes_(b.lavozim, 120), rol: b.rol === 'ADMIN' ? 'ADMIN' : 'XODIM', faol: b.faol === false ? 'yoq' : 'ha' };
+    if (x && x.id === men.id && (y.rol !== 'ADMIN' || y.faol !== 'ha')) throw new Xato("O'z rahbar huquqingizni o'chira olmaysiz.");
+    if (x) {
+      if (y.faol !== 'ha' || y.email !== x.email) sessiyalarniYop_(x.id);
+      yangila_('Xodimlar', x, y);
+    } else qosh_('Xodimlar', Object.assign(y, { yaratilgan: hozir_() }));
+    kesh_().remove('XODIMLAR');
+    tarix_(men, null, x ? "Xodim ma'lumoti yangilandi" : "Xodim qo'shildi", ism_(y));
+  },
+  oqildi: (b, men) => {
+    const ids = Array.isArray(b.ids) ? b.ids : null, t = hozir_();
+    oqi_('Bildirishnomalar').filter((x) => x.kimga === men.id && !x.oqilgan && (!ids || ids.indexOf(x.id) >= 0))
+      .forEach((x) => yangila_('Bildirishnomalar', x, { oqilgan: t }));
+  },
+  obuna: (b, men) => {
+    const e = String(b.endpoint || '');
+    if (e.length > 1500 || !PUSH_MANZIL.test(e)) throw new Xato("Bu brauzer bildirishnomasi qo'llanmaydi.");
+    xossa_().setProperty('P_' + xesh_(e), JSON.stringify({ x: men.id, e: e, s: men.sessiya }));
+  },
+  sinov: (b, men) => { NAVBAT_.push({ kimga: men.id, sarlavha: 'Sinov xabari', matn: 'Bildirishnomalar ishlayapti.', faqatPush: true });
+    qosh_('Bildirishnomalar', { kimga: men.id, vazifa: '', tur: 'sinov', sarlavha: 'Sinov xabari', matn: 'Bildirishnomalar ishlayapti.', yaratilgan: hozir_(), oqilgan: '' }); },
+  chiqish: (b, men) => {
+    const p = xossa_(), h = p.getProperties();
+    p.deleteProperty('S_' + men.sessiya); kesh_().remove('S_' + men.sessiya);
+    Object.keys(h).forEach((k) => { if (k.indexOf('P_') === 0 && JSON.parse(h[k]).s === men.sessiya) p.deleteProperty(k); });
+  },
+};
+
+/* ---------- Bildirishnomalar ---------- */
+const NAVBAT_ = [];
+function bildir_(kimga, men, v, tur, sarlavha, matn) {
+  kimga.filter((x, i, a) => x !== men.id && a.indexOf(x) === i).forEach((x) => {
+    qosh_('Bildirishnomalar', { kimga: x, vazifa: v.id, tur: tur, sarlavha: sarlavha, matn: matn, yaratilgan: hozir_(), oqilgan: '' });
+    NAVBAT_.push({ kimga: x, sarlavha: sarlavha, matn: matn, email: tur !== 'izoh' && tur !== 'fayl' });
+  });
+}
+// Qurilmasi ulangan xodimga push, ulanmaganiga email ketadi.
+function xabarTarqat_() {
+  if (!NAVBAT_.length) return;
+  const p = xossa_(), h = p.getProperties(), sorov = [], kalit = [], bor = {};
+  const kerak = {};
+  NAVBAT_.forEach((n) => { kerak[n.kimga] = 1; });
+  Object.keys(h).forEach((k) => {
+    if (k.indexOf('P_') !== 0) return;
+    const o = JSON.parse(h[k]);
+    if (!kerak[o.x]) return;
+    sorov.push({ url: o.e, method: 'post', muteHttpExceptions: true, contentType: 'application/octet-stream', payload: '',
+      headers: { TTL: '86400', Urgency: 'high', Authorization: 'vapid t=' + vapidToken_(o.e, h) + ', k=' + h.VAPID_PUB } });
+    kalit.push([k, o.x]);
+  });
+  if (sorov.length) {
+    UrlFetchApp.fetchAll(sorov).forEach((r, i) => {
+      const c = r.getResponseCode();
+      if (c === 404 || c === 410) p.deleteProperty(kalit[i][0]);
+      else if (c >= 200 && c < 300) bor[kalit[i][1]] = 1;
+      else console.warn('push ' + c + ' ' + r.getContentText().slice(0, 200));
+    });
+  }
+  const x = oqi_('Xodimlar');
+  NAVBAT_.forEach((n) => {
+    if (bor[n.kimga] || !n.email || MailApp.getRemainingDailyQuota() < 25) return; // 25 ta xat kirish kodlariga qoladi
+    const k = x.find((y) => y.id === n.kimga);
+    if (k && k.faol === 'ha') MailApp.sendEmail({ to: k.email, name: 'JAMOA', subject: n.sarlavha, body: n.matn + '\n\nOchish: ' + SAYT });
+  });
+}
+
+/* ---------- Web Push imzosi (VAPID, ES256) ---------- */
+const EC = (() => {
+  const B0 = BigInt(0), B1 = BigInt(1), B2 = BigInt(2), B3 = BigInt(3), B4 = BigInt(4), B8 = BigInt(8);
+  const P = BigInt('0xffffffff00000001000000000000000000000000ffffffffffffffffffffffff'), N = BigInt('0xffffffff00000000ffffffffffffffffbce6faada7179e84f3b9cac2fc632551');
+  const G = [BigInt('0x6b17d1f2e12c4247f8bce6e563a440f277037d812deb33a0f4a13945d898c296'), BigInt('0x4fe342e2fe1a7f9b8ee7eb4a7c0f9e162bce33576b315ececbb6406837bf51f5'), B1];
+  const m = (a, p) => { const r = a % p; return r < B0 ? r + p : r; };
+  const teskari = (a, p) => { let [x, y, u, v] = [m(a, p), p, B1, B0]; while (x > B1) { const q = y / x; [x, y] = [y - q * x, x]; [u, v] = [v - q * u, u]; } return m(u, p); };
+  const ikki = ([X, Y, Z]) => {
+    if (!Y) return [B0, B1, B0];
+    const d = m(Z * Z, P), g = m(Y * Y, P), b = m(X * g, P), a = m(B3 * (X - d) * (X + d), P), x = m(a * a - B8 * b, P);
+    return [x, m(a * (B4 * b - x) - B8 * g * g, P), m((Y + Z) * (Y + Z) - g - d, P)];
+  };
+  const qosh = (A, B) => {
+    if (!A[2]) return B; if (!B[2]) return A;
+    const z1 = m(A[2] * A[2], P), z2 = m(B[2] * B[2], P), u1 = m(A[0] * z2, P), u2 = m(B[0] * z1, P), s1 = m(A[1] * B[2] * z2, P), s2 = m(B[1] * A[2] * z1, P);
+    if (u1 === u2) return s1 === s2 ? ikki(A) : [B0, B1, B0];
+    const h = m(u2 - u1, P), r = m(s2 - s1, P), h2 = m(h * h, P), h3 = m(h * h2, P), v = m(u1 * h2, P), x = m(r * r - h3 - B2 * v, P);
+    return [x, m(r * (v - x) - s1 * h3, P), m(h * A[2] * B[2], P)];
+  };
+  const kop = (k) => { let R = [B0, B1, B0], Q = G; while (k) { if (k & B1) R = qosh(R, Q); Q = ikki(Q); k = k >> B1; } const z = teskari(R[2], P), z2 = m(z * z, P); return [m(R[0] * z2, P), m(R[1] * z2 * z, P)]; };
+  return { N: N, kop: kop, m: m, teskari: teskari };
+})();
+const hex64_ = (n) => ('0'.repeat(64) + n.toString(16)).slice(-64);
+const baytlar_ = (h) => h.match(/../g).map((x) => { const n = parseInt(x, 16); return n > 127 ? n - 256 : n; });
+const b64u_ = (x) => Utilities.base64EncodeWebSafe(x).replace(/=+$/, '');
+const son_ = () => EC.m(BigInt('0x' + tasodif_() + tasodif_()), EC.N - BigInt(1)) + BigInt(1);
+function vapidKalit_() {
+  const d = son_(), q = EC.kop(d);
+  return { d: hex64_(d), pub: b64u_(baytlar_('04' + hex64_(q[0]) + hex64_(q[1]))) };
+}
+function imzo_(matn, dHex) {
+  const z = BigInt('0x' + xesh_(matn)), d = BigInt('0x' + dHex);
+  for (;;) {
+    const k = son_(), r = EC.m(EC.kop(k)[0], EC.N), s = EC.m(EC.teskari(k, EC.N) * (z + r * d), EC.N);
+    if (r && s) return b64u_(baytlar_(hex64_(r) + hex64_(s)));
+  }
+}
+function vapidToken_(endpoint, h) {
+  const aud = /^https:\/\/[^/]+/.exec(endpoint)[0], k = 'VT_' + xesh_(aud + h.VAPID_PUB).slice(0, 20), bor = kesh_().get(k);
+  if (bor) return bor;
+  const bosh = b64u_('{"typ":"JWT","alg":"ES256"}'), tana = b64u_(JSON.stringify({ aud: aud, exp: Math.floor(Date.now() / 1000) + 43200, sub: 'mailto:' + h.VAPID_EMAIL }));
+  const t = bosh + '.' + tana + '.' + imzo_(bosh + '.' + tana, h.VAPID_D);
+  kesh_().put(k, t, 21600);
+  return t;
+}
