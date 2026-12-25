@@ -179,6 +179,8 @@ function kim_(token) {
   x.admin = x.rol === 'ADMIN';
   x.jamoa = x.admin ? [] : JSON.parse(r).filter((y) => y.rahbar === x.id && y.faol === 'ha').map((y) => y.id);
   x.sessiya = h;
+  // Oxirgi faollik: 10 daqiqada ko'pi bilan bir marta yoziladi.
+  if (!k.get('F_' + x.id)) { k.put('F_' + x.id, '1', 600); xossa_().setProperty('F_' + x.id, hozir_()); }
   return x;
 }
 function sessiyalarniYop_(id) {
@@ -235,6 +237,18 @@ const mosYonalish_ = (v, x) => !v.yonalish || !x.yonalish || v.yonalish === x.yo
 const nazorat_ = (v, men) => men.jamoa.length > 0 && mosYonalish_(v, men) && masul_(v).some((x) => men.jamoa.indexOf(x) >= 0);
 const korinadi_ = (v, men) => men.admin || masul_(v).indexOf(men.id) >= 0 || boshqaradi_(v, men) || nazorat_(v, men);
 const boshqaradi_ = (v, men) => men.admin || (men.jamoa.length > 0 && v.yaratgan === men.id);
+// Rahbar uchun: xodim kirganmi, nechta qurilmada bildirishnoma yoqilgan, oxirgi marta qachon ochgan.
+function ulanish_(men) {
+  const h = xossa_().getProperties(), r = {};
+  oqi_('Xodimlar').forEach((x) => { if (x.faol === 'ha' && (men.admin || men.jamoa.indexOf(x.id) >= 0)) r[x.id] = { qurilma: 0, push: 0, oxirgi: h['F_' + x.id] || '' }; });
+  Object.keys(h).forEach((k) => {
+    if (k.indexOf('S_') !== 0 && k.indexOf('P_') !== 0) return;
+    const o = JSON.parse(h[k]);
+    if (!r[o.x]) return;
+    if (k.indexOf('P_') === 0) r[o.x].push++; else if (o.tugash > Date.now()) r[o.x].qurilma++;
+  });
+  return r;
+}
 const toza_ = (o) => { const c = Object.assign({}, o); delete c._q; delete c.drive_id; return c; };
 
 const OQISH = {
@@ -247,6 +261,7 @@ const OQISH = {
     return {
       ver: ver, men: { id: men.id, admin: men.admin, email: men.email, jamoa: men.jamoa, yonalish: men.yonalish }, vapid: xossa_().getProperty('VAPID_PUB'),
       xodimlar: oqi_('Xodimlar').map((x) => (men.admin ? toza_(x) : { id: x.id, ism: x.ism, familiya: x.familiya, lavozim: x.lavozim, rol: x.rol, faol: x.faol, yonalish: x.yonalish, rahbar: x.rahbar })),
+      ulanish: men.admin || men.jamoa.length ? ulanish_(men) : {},
       vazifalar: vz.map((v) => Object.assign(toza_(v), { boshqara: boshqaradi_(v, men) })),
       izohlar: oqi_('Izohlar').filter((i) => bor[i.vazifa]).map(toza_),
       fayllar: oqi_('Fayllar').filter((i) => bor[i.vazifa]).map(toza_),
@@ -438,6 +453,7 @@ const YOZISH = {
     });
     oqi_('Xodimlar').filter((y) => y.rahbar === x.id).forEach((y) => yangila_('Xodimlar', y, { rahbar: '' }));
     sessiyalarniYop_(x.id);
+    xossa_().deleteProperty('F_' + x.id);
     yangila_('Xodimlar', x, { faol: 'ochirilgan', email: '', telefon: '', rahbar: '' });
     kesh_().remove('XODIMLAR');
     tarix_(men, null, "Xodim o'chirildi", ism_(x));

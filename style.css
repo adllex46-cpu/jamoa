@@ -72,6 +72,8 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;bor
 .quti.bosh-r{background:var(--navy);color:#fff;min-width:min(340px,100%)}.quti.bosh-r .tug{color:var(--matn)}.quti.yon-r{background:var(--och);border-color:#b7caf5;margin-bottom:10px}.quti.men{outline:2px solid var(--ko);outline-offset:1px}
 .past-x{display:grid;gap:10px;margin:10px 0 0 10px;padding-left:16px;border-left:2px solid #b9c6de}.past-x.tekis{margin:0;padding:0;border:0}
 
+.ulan{margin:6px 0 8px}.nuqta{display:inline-block;width:9px;height:9px;border-radius:50%;background:#aab4c5;margin-right:7px}.nuqta.bor{background:#12a366}.bosh-r .ulan{display:none}
+
 /* Oyna */
 dialog{border:0;padding:0;margin:0 0 0 auto;width:min(660px,100%);max-width:none;height:100dvh;max-height:none;background:var(--karta);color:var(--matn);box-shadow:-20px 0 60px #0b1a3340}
 dialog::backdrop{background:#0b1a3380}

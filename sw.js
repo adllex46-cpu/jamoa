@@ -1,6 +1,6 @@
 'use strict';
 importScripts('ombor.js');
-const KESH = 'jamoa-v4';
+const KESH = 'jamoa-v5';
 const FAYL = ['./', 'index.html', 'style.css', 'ombor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL.map((f) => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

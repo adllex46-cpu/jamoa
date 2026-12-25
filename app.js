@@ -25,6 +25,12 @@ const ism = (id) => { const x = odam(id); return x ? `${x.ism} ${x.familiya}`.tr
 const av = (id) => { const x = odam(id); return `<span class="av" title="${esc(ism(id))}">${esc(((x?.ism || '?')[0] + (x?.familiya || '')[0]).toUpperCase().replace('UNDEFINED', ''))}</span>`; };
 const masul = (v) => v.masullar.split(',').filter(Boolean);
 const men = () => H.d.men;
+function ulan(x, qisqa) {
+  const u = H.d.ulanish?.[x.id]; if (!u) return '';
+  if (qisqa) return `<div class="kich"><i class="nuqta ${u.qurilma ? 'bor' : ''}"></i>${u.qurilma ? 'Ulangan' : u.oxirgi ? 'Chiqib ketgan' : 'Hali kirmagan'}</div>`;
+  const o = u.oxirgi && (kk(u.oxirgi) === kk(new Date()) ? 'bugun ' + vaqt(u.oxirgi).slice(11) : vaqt(u.oxirgi));
+  return `<p class="kich ulan"><i class="nuqta ${u.qurilma ? 'bor' : ''}"></i>${u.qurilma ? `Ulangan${o ? `, oxirgi marta ${o}` : ''}` : u.oxirgi ? `Chiqib ketgan, oxirgi marta ${o}` : 'Hali kirmagan'}${u.qurilma ? `<br>${u.push ? `Bildirishnoma yoqilgan${u.push > 1 ? ` (${u.push} qurilma)` : ''}` : 'Bildirishnoma yoqilmagan, muhim xabar emailga boradi'}` : ''}</p>`;
+}
 const jamoam = () => men().jamoa || [], rahbar = () => men().admin || jamoam().length > 0;
 const YON = { ISLOM: 'Islom moliyasi', IQTISOD: 'Iqtisodiy ishlar' };
 const yonN = (v) => (YON[v.yonalish] ? `<span class="nish ${v.yonalish === 'ISLOM' ? 'islom' : 'iqtisod'}">${YON[v.yonalish]}</span>` : '');
@@ -171,14 +177,14 @@ const KOR = {
   tuzilma() {
     const f = H.d.xodimlar.filter((x) => x.faol === 'ha'), bosh = f.filter((x) => x.rol === 'ADMIN'), boshliq = (x) => f.some((y) => y.rahbar === x.id);
     const yonR = f.filter((x) => x.rol !== 'ADMIN' && boshliq(x)), alohida = f.filter((x) => x.rol !== 'ADMIN' && !boshliq(x) && !f.some((y) => y.id === x.rahbar));
-    const quti = (x, t = '') => `<div class="quti ${t} ${x.id === men().id ? 'men' : ''}">${av(x.id)}<div><strong>${esc(ism(x.id))}</strong><div class="kich">${esc(x.lavozim)}</div></div>${men().admin ? `<button class="tug" data-x="${x.id}">Tahrirlash</button>` : ''}</div>`;
+    const quti = (x, t = '') => `<div class="quti ${t} ${x.id === men().id ? 'men' : ''}">${av(x.id)}<div><strong>${esc(ism(x.id))}</strong><div class="kich">${esc(x.lavozim)}</div>${x.id === men().id ? '' : ulan(x, true)}</div>${men().admin ? `<button class="tug" data-x="${x.id}">Tahrirlash</button>` : ''}</div>`;
     return sarl('Tuzilma', "Kim kimga vazifa beradi va kimni nazorat qiladi", men().admin ? '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>' : '') + `<div class="sxema"><div class="tepa">${bosh.map((x) => quti(x, 'bosh-r')).join('')}<p class="kich xira">Bosh rahbar: hamma yo'nalish, hamma xodimga vazifa beradi va nazorat qiladi</p></div>
     <div class="shox">${yonR.map((x) => `<section class="karta"><h2>${YON[x.yonalish] ? yonN(x) : "Yo'nalish belgilanmagan"}</h2>${quti(x, 'yon-r')}<p class="kich xira">Quyidagi xodimlarga vazifa beradi va nazorat qiladi:</p><div class="past-x">${f.filter((y) => y.rahbar === x.id).map((y) => quti(y)).join('')}</div></section>`).join('')}
     ${alohida.length ? `<section class="karta"><h2><span class="nish kul">Bosh rahbarga bevosita</span></h2><div class="past-x tekis">${alohida.map((y) => quti(y)).join('')}</div></section>` : ''}</div></div>`;
   },
   xodimlar() {
-    return sarl('Xodimlar', H.d.xodimlar.filter((x) => x.faol === 'ha').length + ' ta faol hisob', '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<div class="royx">${H.d.xodimlar.filter(bor).map((x) => { const n = natija(x.id); return `<div class="karta"><div class="qator" style="padding-top:0">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div>${x.faol === 'ha' ? '' : '<span class="nish kul">Nofaol</span>'}</div>
-    <p class="kich" style="margin-bottom:8px"><strong>${lavozim(x)}</strong> ${yonN(x)}${odam(x.rahbar) ? `<br>Rahbari: ${esc(ism(x.rahbar))}` : ''}</p><p class="kich uzun">${esc(x.email)}${x.telefon ? '<br>' + esc(x.telefon) : ''}</p><p class="kich xira" style="margin:10px 0">Faol ${n.faol} · Bajarildi ${n.bajarildi} · Kechikkan ${n.kech} · Natija ${n.foiz === null ? '-' : n.foiz + '%'}</p>
+    return sarl('Xodimlar', (() => { const u = Object.values(H.d.ulanish || {}); return `${u.length} ta faol hisob, ${u.filter((y) => y.qurilma).length} tasi ulangan, ${u.filter((y) => y.push).length} tasida bildirishnoma yoqilgan`; })(), '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<div class="royx">${H.d.xodimlar.filter(bor).map((x) => { const n = natija(x.id); return `<div class="karta"><div class="qator" style="padding-top:0">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div>${x.faol === 'ha' ? '' : '<span class="nish kul">Nofaol</span>'}</div>
+    <p class="kich" style="margin-bottom:8px"><strong>${lavozim(x)}</strong> ${yonN(x)}${odam(x.rahbar) ? `<br>Rahbari: ${esc(ism(x.rahbar))}` : ''}</p>${ulan(x)}<p class="kich uzun">${esc(x.email)}${x.telefon ? '<br>' + esc(x.telefon) : ''}</p><p class="kich xira" style="margin:10px 0">Faol ${n.faol} · Bajarildi ${n.bajarildi} · Kechikkan ${n.kech} · Natija ${n.foiz === null ? '-' : n.foiz + '%'}</p>
     <button class="tug" data-x="${x.id}">Tahrirlash</button> <button class="tug" data-xv="${x.id}">Vazifalari</button></div>`; }).join('')}</div>`;
   },
   kalendar() {
