@@ -1,6 +1,6 @@
 'use strict';
 importScripts('ombor.js');
-const KESH = 'jamoa-v7';
+const KESH = 'jamoa-v8';
 const FAYL = ['./', 'index.html', 'style.css', 'ombor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL.map((f) => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -28,14 +28,16 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
   } catch {}
   // Brauzer har push'da xabar ko'rsatishni talab qiladi.
   if (!x.length) x = [{ id: 'umumiy', sarlavha: 'JAMOA', matn: 'Yangi bildirishnoma bor.', vazifa: '' }];
-  for (const b of x) await self.registration.showNotification(b.sarlavha, { body: b.matn, icon: 'icon-192.png', tag: b.id, lang: 'uz', data: { vazifa: b.vazifa } });
-  for (const c of await clients.matchAll({ type: 'window' })) c.postMessage('yangila');
+  const oy = await clients.matchAll({ type: 'window' }), ichida = oy.some((c) => c.focused);
+  // Ilova ochiq turganda muhokama xabari oynaning o'zida ko'rinadi. Bitta vazifa muhokamasi burchakda bitta bo'lib turadi.
+  for (const b of x) if (!(ichida && b.tur === 'izoh')) await self.registration.showNotification(b.sarlavha, { body: b.matn, icon: 'icon-192.png', tag: b.tur === 'izoh' ? 'm-' + b.vazifa : b.id, renotify: true, lang: 'uz', data: { vazifa: b.vazifa, tur: b.tur } });
+  for (const c of oy) c.postMessage('yangila');
 })()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const v = e.notification.data?.vazifa || '';
+  const v = e.notification.data?.vazifa || '', m = e.notification.data?.tur === 'izoh';
   e.waitUntil((async () => {
-    for (const c of await clients.matchAll({ type: 'window' })) { await c.focus(); c.postMessage({ och: v }); return; }
-    await clients.openWindow('./' + (v ? '#v-' + v : ''));
+    for (const c of await clients.matchAll({ type: 'window' })) { await c.focus(); c.postMessage({ och: v, m }); return; }
+    await clients.openWindow('./' + (v ? (m ? '#m-' : '#v-') + v : ''));
   })());
 });

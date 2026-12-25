@@ -110,7 +110,17 @@ dialog::backdrop{background:#0b1a3380}
 .tortta{display:grid;grid-template-columns:1fr 1fr;gap:10px}.tortta>div{background:var(--fon);border-radius:10px;padding:12px}.tortta .qizil{background:var(--qf);color:var(--qizil)}
 .eslat{border-radius:10px;padding:12px 14px;background:var(--sf);color:var(--sariq);margin-bottom:12px}.eslat.yashil{background:var(--yf);color:var(--yashil)}
 .uzun{white-space:pre-wrap;overflow-wrap:anywhere}
-.izoh{display:flex;gap:10px;margin-bottom:12px}.izoh>div{flex:1;background:var(--fon);border-radius:10px;padding:10px 12px}
+.oy-tabs{margin:0;padding:0 14px;flex:none}.yangi-x{background:var(--qizil);color:#fff}
+.ch-q{display:flex;align-items:center;gap:12px;padding:10px 24px;border-bottom:1px solid var(--chiz)}.ch-q>span:first-child{display:flex;flex:none}.ch-q .av{width:28px;height:28px;font-size:11px}
+.chat{background:var(--fon);padding:16px 24px}.ch-kun{text-align:center;color:var(--xira);font-size:13px;margin:14px 0 10px}.ch-kun.yangi{color:var(--qizil);font-weight:600;border-top:1px solid #e9b9b9;padding-top:6px}
+.ch{display:flex;gap:10px;margin-top:12px;align-items:flex-start}.ch.bir{margin-top:4px}.ch.men{justify-content:flex-end}.ch .av{width:34px;height:34px;font-size:13px;flex:none}.ch-bosh{width:34px;flex:none}
+.ch-x{max-width:min(80%,520px);background:var(--karta);border:1px solid var(--chiz);border-radius:12px;padding:8px 12px}.ch.men .ch-x{background:var(--och);border-color:#cbdafb}.ch-x a{color:var(--ko);overflow-wrap:anywhere}
+.ch-j{border-left:3px solid var(--ko);padding:2px 0 2px 9px;margin:3px 0 5px;font-size:14px;color:var(--xira);overflow-wrap:anywhere}.ch-f{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-weight:500}
+.ch-p{display:flex;flex-wrap:wrap;gap:2px 12px;align-items:center;font-size:13px;color:var(--xira);margin-top:2px}.ch-p button{border:0;background:none;padding:4px 0;font-size:13px;color:var(--ko);cursor:pointer}.ch-a{display:inline-flex;gap:12px}
+@media(hover:hover){.ch-a{opacity:0}.ch:hover .ch-a,.ch-a:focus-within{opacity:1}}@media(hover:none){.ch-p button{padding:9px 0}}
+.ch-yoz{padding:12px 24px;border-top:1px solid var(--chiz);padding-bottom:max(12px,env(safe-area-inset-bottom))}.ch-m{display:flex;gap:10px;align-items:flex-end}.ch-m textarea{flex:1;margin:0;min-height:44px;max-height:180px;resize:none;field-sizing:content}.ch-m label.tug{margin:0;display:inline-flex;align-items:center;cursor:pointer}.ch-m label.tug:focus-within{outline:3px solid #9db4e6}
+#javob-q:not([hidden]){display:flex;align-items:center;gap:10px;margin-bottom:8px}#javob-q .ch-j{flex:1;margin:0}.yashir{position:absolute;width:1px;height:1px;opacity:0;overflow:hidden}
+@media(max-width:600px){.chat,.ch-yoz,.ch-q{padding-inline:14px}.ch-x{max-width:86%}.ch-m{flex-wrap:wrap}.ch-m textarea{flex:1 1 100%;order:-1}.ch-m .asos{margin-left:auto}}
 .jam{display:grid;grid-template-columns:1fr 1fr;gap:0 14px}
 .tanla{display:grid;grid-template-columns:1fr 1fr;gap:6px;border:1px solid #cfd8e6;border-radius:10px;padding:10px;margin-top:6px}.tanla label{display:flex;gap:10px;align-items:center;margin:0;font-weight:400;min-height:36px}.tanla input{width:18px;height:18px}
 fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:500;padding:0}

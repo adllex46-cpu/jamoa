@@ -3,7 +3,7 @@
 const $ = (s, t = document) => t.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ilova = $('#ilova'), oyna = $('#oyna');
-const H = { d: null, sahifa: 'panel', qidir: '', tab: 'OCHIQ', xodim: '', muhim: '', yon: '', kor: 'royxat', tanla: new Set(), oy: null, kirishEmail: '', orn: null, band: false };
+const H = { d: null, sahifa: 'panel', qidir: '', tab: 'OCHIQ', xodim: '', muhim: '', yon: '', kor: 'royxat', tanla: new Set(), kut: [], qor: {}, javob: '', oy: null, kirishEmail: '', orn: null, band: false };
 
 /* ---------- Yordamchi ---------- */
 const IKON = {
@@ -92,7 +92,8 @@ async function amal(tugma, nom, b, gap, keyin) {
   } finally { H.band = false; if (tugma) tugma.disabled = false; }
 }
 async function tekshir() {
-  if (!H.d || H.band || document.hidden) return;
+  if (!H.d || H.band || H.tek || document.hidden || H.kut.some((x) => !x.xato)) return;
+  H.tek = true;
   try {
     const { ver } = await sorov('yangimi');
     if (ver === H.d.ver || H.band) return;
@@ -100,10 +101,11 @@ async function tekshir() {
     if (H.band) return;
     H.d = d;
     ombor.qoy('korildi', d.xabarlar[0]?.yaratilgan || '');
-    const yangi = d.xabarlar.filter((x) => !x.oqilgan && !eski.has(x.id));
+    const yangi = d.xabarlar.filter((x) => !x.oqilgan && !eski.has(x.id) && !(chatda(x.vazifa) && CHAT_TUR.includes(x.tur)));
+    H.jonli = Date.now();
     if (yangi.length) xabar(yangi.length > 1 ? `${yangi.length} ta yangi bildirishnoma` : `${yangi[0].sarlavha}: ${yangi[0].matn}`);
     chiz(true);
-  } catch (e) { if (e.kirish) kirishga(); }
+  } catch (e) { if (e.kirish) kirishga(); } finally { H.tek = false; }
 }
 
 /* ---------- Kirish ---------- */
@@ -136,7 +138,7 @@ function chiz(fon) {
   <main>${H.banner || ''}${KOR[H.sahifa]()}</main></div></div>`;
   if (fid && $('#' + CSS.escape(fid), ilova)) { const e = $('#' + CSS.escape(fid), ilova); e.focus(); try { e.setSelectionRange(poz, poz); } catch {} }
   scrollTo(0, y);
-  if (oyna.open && oyna.dataset.v && !(fon && $('textarea,input', oyna)?.value)) { if (vz(oyna.dataset.v)) vazifaOyna(oyna.dataset.v); else oyna.close(); }
+  if (oyna.open && oyna.dataset.v && !(fon && document.activeElement?.id === 'jar')) { if (vz(oyna.dataset.v)) vazifaOyna(oyna.dataset.v); else oyna.close(); }
 }
 const vz = (id) => H.d.vazifalar.find((v) => v.id === id);
 const sarl = (n, t, o = '') => `<div class="sarl"><div><h1>${n}</h1><p class="xira">${t}</p></div>${o}</div>`;
@@ -167,9 +169,9 @@ function amallar(v) {
 // Bitta vazifa qatori. t: tanlash katakchasi, x: mas'ullar ustuni.
 function qator(v, { t = false, x = true } = {}) {
   const [a, b, r] = muddatU(v), iz = H.d.izohlar.filter((i) => i.vazifa === v.id).length, fl = H.d.fayllar.filter((f) => f.vazifa === v.id).length;
-  const q = [YON[v.yonalish], v.kategoriya !== 'Umumiy' && v.kategoriya, iz && iz + ' izoh', fl && fl + ' fayl', v.holat === 'JARAYONDA' && Number(v.jarayon) > 0 && v.jarayon + '% bajarilgan'].filter(Boolean).map(esc).join(' · ');
+  const q = [YON[v.yonalish], v.kategoriya !== 'Umumiy' && v.kategoriya, iz && iz + ' xabar', fl && fl + ' fayl', v.holat === 'JARAYONDA' && Number(v.jarayon) > 0 && v.jarayon + '% bajarilgan'].filter(Boolean).map(esc).join(' · ');
   return `<div class="qv ${hol(v)} ${x ? '' : 'xsiz'}">${t ? `<label class="kat"><input type="checkbox" data-t="${v.id}" ${H.tanla.has(v.id) ? 'checked' : ''} aria-label="Tanlash: ${esc(v.nom)}"></label>` : ''}
-  <button class="vz" data-v="${v.id}"><strong>${esc(v.nom)}</strong><span class="kich xira">${v.muhimlik === 'YUQORI' ? '<b class="qizilm">Muhim</b> ' : ''}${v.holat === 'JARAYONDA' && v.qaytarish_sababi ? `<b class="sariqm">Qaytarilgan: ${esc(v.qaytarish_sababi.slice(0, 80))}</b> ` : ''}${q}</span></button>
+  <button class="vz" data-v="${v.id}"><strong>${esc(v.nom)}</strong><span class="kich xira">${oqilmagan(v.id).length ? `<b class="nish yangi-x">${oqilmagan(v.id).length} yangi xabar</b> ` : ''}${v.muhimlik === 'YUQORI' ? '<b class="qizilm">Muhim</b> ' : ''}${v.holat === 'JARAYONDA' && v.qaytarish_sababi ? `<b class="sariqm">Qaytarilgan: ${esc(v.qaytarish_sababi.slice(0, 80))}</b> ` : ''}${q}</span></button>
   ${x ? `<span class="qm">${masul(v).slice(0, 3).map(av).join('')}<span class="kich">${masul(v).length === 1 ? esc(ism(masul(v)[0])) : masul(v).map((y) => esc(odam(y)?.ism || '')).join(', ')}</span></span>` : ''}
   <span class="qd"><strong class="${r}">${a}</strong><span class="kich xira">${b}</span></span><span class="qa">${amallar(v)}</span></div>`;
 }
@@ -269,20 +271,85 @@ const KOR = {
 };
 
 /* ---------- Oynalar ---------- */
-function och(html, v = '') { oyna.dataset.v = v; const t = $('.oy-tana', oyna)?.scrollTop, bir = oyna.open && v; oyna.innerHTML = `<div class="oy-ich">${html}</div>`; if (!oyna.open) oyna.showModal(); if (bir) $('.oy-tana', oyna).scrollTop = t; }
+function och(html, v = '') { oyna.dataset.v = v; oyna.dataset.t = ''; const t = $('.oy-tana', oyna)?.scrollTop, bir = oyna.open && v; oyna.innerHTML = `<div class="oy-ich">${html}</div>`; if (!oyna.open) oyna.showModal(); if (bir) $('.oy-tana', oyna).scrollTop = t; }
 const yop = '<button class="tug" data-a="yop" aria-label="Yopish">Yopish</button>';
-function vazifaOyna(id) {
+// Vazifa oynasi ikki bo'limdan iborat: vazifaning o'zi va shu vazifa muhokamasi.
+function vazifaOyna(id, t) {
   const v = vz(id); if (!v) return xabar('Vazifa topilmadi.', true);
-  const iz = H.d.izohlar.filter((i) => i.vazifa === id), fl = H.d.fayllar.filter((f) => f.vazifa === id), a = v.boshqara, meniki = masul(v).includes(men().id), qoralama = $('#izoh', oyna)?.value || '';
-  och(`<div class="oy-bosh"><div class="bosh"><p>${nish(v)} <span class="nish kul">${MUHIM[v.muhimlik] || ''}</span> ${yonN(v)} <span class="kich xira">${esc(v.kategoriya)}</span></p><h1>${esc(v.nom)}</h1><p class="kich xira">Berildi: ${vaqt(v.yaratilgan)}, ${esc(ism(v.yaratgan))}</p></div>${yop}</div>
-  <div class="oy-tana">${v.qaytarish_sababi && v.holat !== 'BAJARILDI' ? `<div class="eslat"><strong>Qayta ishlash sababi</strong><div class="uzun">${esc(v.qaytarish_sababi)}</div></div>` : ''}${v.topshirilgan ? `<div class="eslat yashil"><strong>Bajarildi: ${vaqt(v.topshirilgan)}</strong><div>${qoldi(v)}</div></div>` : ''}
+  const ochiq = oyna.open && oyna.dataset.v === id, avval = ochiq ? oyna.dataset.t : '';
+  t ||= avval || (oqilmagan(id).length ? 'muhokama' : 'vazifa');
+  const fl = H.d.fayllar.filter((f) => f.vazifa === id), a = v.boshqara, meniki = masul(v).includes(men().id);
+  const bosh = `<div class="oy-bosh"><div class="bosh"><p>${nish(v)} <span class="nish kul">${MUHIM[v.muhimlik] || ''}</span> ${yonN(v)} <span class="kich xira">${esc(v.kategoriya)}</span></p><h1>${esc(v.nom)}</h1><p class="kich xira">Berildi: ${vaqt(v.yaratilgan)}, ${esc(ism(v.yaratgan))}</p></div>${yop}</div>
+  <div class="tabs oy-tabs">${[['vazifa', 'Vazifa', ''], ['muhokama', 'Muhokama', suhbat(id).length]].map(([k, n, x]) => `<button data-mt="${k}" data-id="${id}" ${t === k ? 'aria-current="true"' : ''}>${n}${x ? ` <b>${x}</b>` : ''}${k === 'muhokama' && t !== k && oqilmagan(id).length ? ` <b class="nish yangi-x">${oqilmagan(id).length} yangi</b>` : ''}</button>`).join('')}</div>`;
+  if (t === 'muhokama') return chatOyna(v, bosh, avval === t);
+  och(`${bosh}<div class="oy-tana">${v.qaytarish_sababi && v.holat !== 'BAJARILDI' ? `<div class="eslat"><strong>Qayta ishlash sababi</strong><div class="uzun">${esc(v.qaytarish_sababi)}</div></div>` : ''}${v.topshirilgan ? `<div class="eslat yashil"><strong>Bajarildi: ${vaqt(v.topshirilgan)}</strong><div>${qoldi(v)}</div></div>` : ''}
   <section><p class="uzun">${esc(v.tavsif) || '<span class="xira">Tavsif yozilmagan.</span>'}</p></section>
   <section class="tortta"><div><span class="kich">Boshlanish</span><br><strong>${vaqt(v.boshlanish)}</strong></div><div class="${kech(v) ? 'qizil' : ''}"><span class="kich">Muddat</span><br><strong>${vaqt(v.muddat)}</strong><div class="kich">${v.topshirilgan ? '' : qoldi(v)}</div></div>
   <div><span class="kich">Mas'ullar</span><br>${masul(v).map((x) => `<strong>${esc(ism(x))}</strong>`).join('<br>')}</div><div><label class="kich" style="margin:0">Jarayon: <span id="jf">${Number(v.jarayon) || 0}</span>%${v.holat === 'JARAYONDA' && (meniki || a) ? `<input type="range" id="jar" data-id="${id}" min="0" max="100" step="5" value="${Number(v.jarayon) || 0}" style="width:100%">` : ''}</label></div></section>
   ${v.rahbar_izohi ? `<section><h2>Rahbar izohi</h2><p class="uzun">${esc(v.rahbar_izohi)}</p></section>` : ''}
-  <section><h2>Fayllar (${fl.length})</h2>${fl.map((f) => `<div class="qator"><div class="bosh"><strong class="uzun">${esc(f.nom)}</strong><div class="kich xira">${esc(ism(f.yuklagan))}, ${vaqt(f.yaratilgan)}, ${Math.max(1, Math.round(f.hajm / 1024))} KB</div></div><button class="tug" data-f="${f.id}">Yuklab olish</button>${a || f.yuklagan === men().id ? `<button class="tug xavf" data-fo="${f.id}">O'chirish</button>` : ''}</div>`).join('')}<label class="kich" style="margin-top:12px">Fayl biriktirish (10 MB gacha)<input type="file" id="fayl" data-id="${id}"></label></section>
-  <section><h2>Izohlar (${iz.length})</h2>${iz.map((i) => `<div class="izoh">${av(i.muallif)}<div><span class="kich xira">${esc(ism(i.muallif))}, ${vaqt(i.yaratilgan)}</span><div class="uzun">${esc(i.matn)}</div></div></div>`).join('')}<label>Yangi izoh<textarea id="izoh">${esc(qoralama)}</textarea></label><button class="tug" data-izoh="${id}">Izohni yuborish</button></section></div>
+  <section><h2>Fayllar (${fl.length})</h2>${fl.map((f) => `<div class="qator"><div class="bosh"><strong class="uzun">${esc(f.nom)}</strong><div class="kich xira">${esc(ism(f.yuklagan))}, ${vaqt(f.yaratilgan)}, ${Math.max(1, Math.round(f.hajm / 1024))} KB</div></div><button class="tug" data-f="${f.id}">Yuklab olish</button>${a || f.yuklagan === men().id ? `<button class="tug xavf" data-fo="${f.id}">O'chirish</button>` : ''}</div>`).join('')}<label class="kich" style="margin-top:12px">Fayl biriktirish (10 MB gacha)<input type="file" id="fayl" data-id="${id}"></label></section></div>
   <div class="oy-past">${v.holat === 'JARAYONDA' && (meniki || a) ? `<button class="tug ok" data-a="topshir" data-id="${id}">Bajarildi</button>` : ''}${v.holat === 'JARAYONDA' && rahbar() && masul(v).some((x) => x !== men().id) ? `<button class="tug" data-q="eslat" data-id="${id}">Eslatish</button>` : ''}${a ? `${v.holat === 'TEKSHIRUVDA' ? `<button class="tug ok" data-q="tasdiqla" data-id="${id}">Tasdiqlash</button>` : ''}${v.holat !== 'JARAYONDA' ? `<button class="tug" data-a="qaytar" data-id="${id}">Qayta ishlash</button>` : ''}<button class="tug" data-a="tahrir" data-id="${id}">Tahrirlash</button>${v.holat === 'JARAYONDA' ? `<button class="tug" data-a="sora" data-q2="bekor" data-id="${id}">Bekor qilish</button>` : ''}<button class="tug xavf" data-a="sora" data-q2="vazifaOchir" data-id="${id}">O'chirish</button>` : ''}</div>`, id);
+  oyna.dataset.t = t;
+  if (avval !== t) $('.oy-tana', oyna).scrollTop = 0;
+}
+
+/* ---------- Muhokama ---------- */
+const CHAT_TUR = ['izoh', 'fayl'];
+const oqilmagan = (id) => H.d.xabarlar.filter((x) => x.vazifa === id && !x.oqilgan && CHAT_TUR.includes(x.tur));
+const chatda = (id) => oyna.open && oyna.dataset.t === 'muhokama' && (!id || oyna.dataset.v === id);
+const suhbat = (id) => [...H.d.izohlar.filter((x) => x.vazifa === id), ...H.d.fayllar.filter((x) => x.vazifa === id).map((x) => ({ ...x, fayl: true, muallif: x.yuklagan })), ...H.kut.filter((x) => x.vazifa === id)].sort((a, b) => a.yaratilgan.localeCompare(b.yaratilgan));
+// Muhokamani ko'radiganlar: mas'ullar, bosh rahbar va shu vazifani nazorat qiladigan yo'nalish rahbari (serverdagi qoida bilan bir xil).
+function qatnashchi(v) {
+  const f = H.d.xodimlar.filter((x) => x.faol === 'ha'), m = masul(v);
+  return f.filter((x) => { const j = f.filter((y) => y.rahbar === x.id).map((y) => y.id); return x.rol === 'ADMIN' || m.includes(x.id) || (j.length && (v.yaratgan === x.id || ((!v.yonalish || !x.yonalish || v.yonalish === x.yonalish) && m.some((y) => j.includes(y))))); });
+}
+const havola = (m) => m.split(/(https?:\/\/[^\s<>"']+)/).map((x, i) => (i % 2 ? `<a href="${esc(x)}" target="_blank" rel="noopener noreferrer">${esc(x)}</a>` : esc(x))).join('');
+function chatIchi(id) {
+  const l = suhbat(id), kunN = (s) => ({ 0: 'Bugun', '-1': 'Kecha' }[kunFarq(s)] || kun(s)), chegara = H.yangiId && l.find((x) => x.id === H.yangiId);
+  return l.map((x, i) => {
+    const o = l[i - 1], men_ = x.muallif === men().id, yk = !o || kk(o.yaratilgan) !== kk(x.yaratilgan), bir = !yk && x !== chegara && o.muallif === x.muallif && new Date(x.yaratilgan) - new Date(o.yaratilgan) < 300000, j = x.javob && H.d.izohlar.find((y) => y.id === x.javob);
+    return `${yk ? `<p class="ch-kun">${kunN(x.yaratilgan)}</p>` : ''}${x === chegara ? '<p class="ch-kun yangi">Yangi xabarlar</p>' : ''}<div class="ch ${men_ ? 'men' : ''} ${bir ? 'bir' : ''}">${men_ ? '' : bir ? '<i class="ch-bosh"></i>' : av(x.muallif)}<div class="ch-x">${men_ || bir ? '' : `<strong class="kich">${esc(ism(x.muallif))}</strong>`}
+    ${x.javob ? `<div class="ch-j">${j ? `<strong>${esc(ism(j.muallif))}</strong> ${esc(j.matn.slice(0, 140))}` : "O'chirilgan xabar"}</div>` : ''}
+    ${x.fayl ? `<div class="ch-f"><span class="uzun">${esc(x.nom)}</span><button class="tug kichik" data-f="${x.id}">Yuklab olish</button></div>` : `<div class="uzun">${havola(x.matn)}</div>`}
+    <div class="ch-p">${x.xato ? `<b class="qizilm">Yuborilmadi: ${esc(x.xato)}</b> <button data-qy="${x.id}">Qayta yuborish</button><button data-qo="${x.id}">Bekor qilish</button>` : x.kalit ? 'Yuborilmoqda...' : `${vaqt(x.yaratilgan).slice(11)}${x.fayl ? '' : `<span class="ch-a"><button data-jv="${x.id}">Javob berish</button>${men_ ? `<button data-io="${x.id}">O'chirish</button>` : ''}</span>`}`}</div></div></div>`;
+  }).join('') || '<p class="kut">Hali xabar yo\'q. Shu vazifa bo\'yicha savol yoki fikringizni yozing, qatnashchilarga bildirishnoma boradi.</p>';
+}
+function javobChiz() {
+  const j = H.javob && H.d.izohlar.find((x) => x.id === H.javob), e = $('#javob-q'); if (!e) return;
+  if (!j) H.javob = '';
+  e.innerHTML = j ? `<div class="ch-j"><strong>${esc(ism(j.muallif))}</strong> ${esc(j.matn.slice(0, 140))}</div><button class="tug kichik" data-jv="">Bekor</button>` : ''; e.hidden = !j;
+}
+function chatOyna(v, bosh, davom) {
+  const id = v.id, yangi = oqilmagan(id), q = qatnashchi(v);
+  if (davom && $('#chat')) {
+    // Yozayotgan odamga xalaqit bermaslik uchun faqat xabarlar yangilanadi.
+    const c = $('#chat'), past = c.scrollHeight - c.scrollTop - c.clientHeight < 80, y = c.scrollTop;
+    $('.oy-ich', oyna).querySelectorAll('.oy-bosh,.oy-tabs').forEach((e) => e.remove()); $('.oy-ich', oyna).insertAdjacentHTML('afterbegin', bosh);
+    c.innerHTML = chatIchi(id); c.scrollTop = past ? c.scrollHeight : y; javobChiz();
+  } else {
+    const begona = suhbat(id).filter((x) => x.muallif !== men().id);
+    H.yangiId = yangi.length ? begona[Math.max(0, begona.length - yangi.length)]?.id : ''; H.javob = ''; H.jonli = Date.now();
+    och(`${bosh}<div class="ch-q kich"><span>${q.map((x) => av(x.id)).join('')}</span><span><span class="xira">Muhokamani ko'radi:</span> ${q.map((x) => esc(x.ism)).join(', ')}</span></div><div class="oy-tana chat" id="chat" tabindex="0" aria-label="Muhokama xabarlari">${chatIchi(id)}</div>
+    <div class="ch-yoz"><div id="javob-q" hidden></div><div class="ch-m"><label class="tug" title="Fayl biriktirish, 10 MB gacha">Fayl<input type="file" id="fayl" data-id="${id}" class="yashir"></label><textarea id="izoh" rows="2" maxlength="4000" aria-label="Xabar" placeholder="Xabar yozing">${esc(H.qor[id])}</textarea><button class="tug asos" data-a="chat-yubor">Yuborish</button></div></div>`, id);
+    oyna.dataset.t = 'muhokama';
+    const c = $('#chat'), y = $('.ch-kun.yangi', c); c.scrollTop = y ? y.offsetTop - c.offsetTop - 12 : c.scrollHeight;
+    if (matchMedia('(pointer:fine)').matches) $('#izoh').focus();
+  }
+  // Ko'rilgan xabarlar o'qilgan bo'ladi.
+  if (yangi.length && !document.hidden) { const t = new Date().toISOString(); yangi.forEach((x) => { x.oqilgan = t; }); sorov('oqildi', { ids: yangi.map((x) => x.id) }).catch(() => {}); chiz(); }
+}
+let NAVB = Promise.resolve();
+function chatNavbat(x) {
+  delete x.xato;
+  NAVB = NAVB.then(async () => {
+    try { const r = await sorov('izoh', { id: x.vazifa, matn: x.matn, javob: x.javob, kalit: x.kalit }); H.d = r._d || await sorov('hammasi'); H.kut = H.kut.filter((y) => y !== x); H.jonli = Date.now(); } catch (e) { if (e.kirish) return kirishga(); x.xato = e.message === 'Failed to fetch' ? "internet aloqasi yo'q" : e.message; }
+    chiz();
+  });
+}
+function chatYubor() {
+  const id = oyna.dataset.v, e = $('#izoh'), matn = e.value.trim(); if (!matn) return e.focus();
+  const x = { id: '~' + Date.now(), kalit: crypto.randomUUID(), vazifa: id, muallif: men().id, matn, javob: H.javob, yaratilgan: new Date().toISOString() };
+  e.value = ''; H.qor[id] = ''; H.javob = ''; H.yangiId = ''; H.kut.push(x); chatNavbat(x); vazifaOyna(id); const c = $('#chat'); c.scrollTop = c.scrollHeight; e.focus();
 }
 function vazifaForma(v, kimga) {
   const m = v ? masul(v) : kimga ? [kimga] : [], s = new Date(); s.setDate(s.getDate() + 3); s.setHours(18, 0, 0, 0);
@@ -345,6 +412,7 @@ function yurit(s) { H.sahifa = s; $('aside')?.classList.remove('ochiq'); chiz();
 const AMAL = {
   qayta: () => location.reload(), 'boshqa-email': () => kirishChiz(false), menyu: () => $('aside').classList.toggle('ochiq'), yop: () => oyna.close(),
   yangi: (t) => vazifaForma(null, t.dataset.kimga), 'xodim-yangi': () => xodimForma(), 'xodim-och': (t) => xodimOchirForma(odam(t.dataset.id)), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
+  'chat-yubor': chatYubor,
   tozala: () => { H.xodim = H.muhim = H.yon = H.qidir = ''; chiz(); },
   oqildi: async (t) => { if (await amal(t, 'oqildi', {})) xabarlarOyna(); },
   chiqish: async (t) => { t.disabled = true; try { await OBUNA?.unsubscribe(); } catch {} OBUNA = null; try { await sorov('chiqish'); } catch {} navigator.clearAppBadge?.().catch(() => {}); kirishga(); },
@@ -381,9 +449,12 @@ document.addEventListener('click', async (e) => {
   if (d.oy !== undefined) { const o = H.oy || new Date(); H.oy = d.oy === '0' ? null : new Date(o.getFullYear(), o.getMonth() + Number(d.oy), 1); return chiz(); }
   if (d.x) return xodimForma(odam(d.x));
   if (d.v) return vazifaOyna(d.v);
-  if (d.b) { const b = H.d.xabarlar.find((x) => x.id === d.b); if (d.bv && vz(d.bv)) vazifaOyna(d.bv); if (b && !b.oqilgan) { const r = await amal(null, 'oqildi', { ids: [d.b] }); if (r && !d.bv) xabarlarOyna(); } return; }
+  if (d.b) { const b = H.d.xabarlar.find((x) => x.id === d.b); if (d.bv && vz(d.bv)) vazifaOyna(d.bv, CHAT_TUR.includes(b?.tur) ? 'muhokama' : 'vazifa'); if (b && !b.oqilgan) { const r = await amal(null, 'oqildi', { ids: [d.b] }); if (r && !d.bv) xabarlarOyna(); } return; }
   if (d.q) { if (d.yop) oyna.dataset.v = ''; if (await amal(t, d.q, { id: d.id }, GAP[d.q]) && d.yop) oyna.close(); return; }
-  if (d.izoh) { const m = $('#izoh').value.trim(); if (!m) return xabar('Izoh yozing.', true); return amal(t, 'izoh', { id: d.izoh, matn: m }, 'Izoh yuborildi.', () => { $('#izoh').value = ''; }); }
+  if (d.mt) return vazifaOyna(d.id, d.mt);
+  if (d.jv !== undefined) { H.javob = d.jv; javobChiz(); return $('#izoh').focus(); }
+  if (d.io) { if (!d.aniq) { d.aniq = '1'; t.textContent = "Aniq o'chirilsinmi?"; return; } return amal(t, 'izohOchir', { id: d.io }, "Xabar o'chirildi."); }
+  if (d.qy || d.qo) { const x = H.kut.find((y) => y.id === (d.qy || d.qo)); if (d.qy) chatNavbat(x); else H.kut = H.kut.filter((y) => y !== x); return vazifaOyna(x.vazifa); }
   if (d.f) { t.disabled = true; try { const f = await sorov('faylOl', { id: d.f }); saqla(new Blob([Uint8Array.from(atob(f.b64), (c) => c.charCodeAt(0))], { type: 'application/octet-stream' }), f.nom); } catch (x) { xabar(x.message, true); } t.disabled = false; return; }
   if (d.fo) return amal(t, 'faylOchir', { id: d.fo }, "Fayl o'chirildi.");
 });
@@ -414,7 +485,10 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'qidir') { H.qidir = t.value; H.tab = 'HAMMASI'; if (H.sahifa !== 'vazifalar') H.sahifa = 'vazifalar'; chiz(); }
   if (t.id === 'jar') $('#jf').textContent = t.value;
+  if (t.id === 'izoh') { H.qor[oyna.dataset.v] = t.value; H.jonli = Date.now(); }
 });
+// Kompyuterda Enter yuboradi, Shift + Enter yangi qator ochadi. Telefonda Enter yangi qator.
+document.addEventListener('keydown', (e) => { if (e.target.id === 'izoh' && e.key === 'Enter' && !e.shiftKey && !e.isComposing && matchMedia('(pointer:fine)').matches) { e.preventDefault(); chatYubor(); } });
 document.addEventListener('change', async (e) => {
   const t = e.target, k = { 'f-muhim': 'muhim', 'f-xodim': 'xodim', 'f-yon': 'yon' }[t.id];
   if (k) { H[k] = t.value; return chiz(); }
@@ -426,13 +500,15 @@ document.addEventListener('change', async (e) => {
     const f = t.files[0]; if (f.size > 10485760) { t.value = ''; return xabar('Fayl 10 MB dan katta.', true); }
     xabar('Fayl yuklanmoqda...');
     const b = await new Promise((ok, no) => { const r = new FileReader(); r.onload = () => ok(r.result.split(',')[1] || ''); r.onerror = () => no(r.error); r.readAsDataURL(f); });
-    t.disabled = true; await amal(null, 'faylYukla', { id: t.dataset.id, nom: f.name, turi: f.type, b64: b }, 'Fayl biriktirildi.'); t.disabled = false;
+    t.disabled = true; await amal(null, 'faylYukla', { id: t.dataset.id, nom: f.name, turi: f.type, b64: b }, 'Fayl biriktirildi.'); t.disabled = false; t.value = '';
   }
 });
-const hashdan = () => { const m = /^#v-(V\d+)$/.exec(location.hash); if (m && H.d) { history.replaceState(null, '', location.pathname); vazifaOyna(m[1]); } };
+const hashdan = () => { const m = /^#([vm])-(V\d+)$/.exec(location.hash); if (m && H.d) { history.replaceState(null, '', location.pathname); vazifaOyna(m[2], m[1] === 'm' ? 'muhokama' : 'vazifa'); } };
 addEventListener('hashchange', hashdan);
 document.addEventListener('visibilitychange', tekshir);
 setInterval(tekshir, 45000);
+// Muhokama ochiq va jonli bo'lsa, tez-tez tekshiriladi. 5 daqiqa jim tursa, oddiy tartibga qaytadi.
+setInterval(() => { if (chatda() && Date.now() - (H.jonli || 0) < 300000) tekshir(); }, 6000);
 
 (async () => {
   if ('serviceWorker' in navigator) {
@@ -446,7 +522,7 @@ setInterval(tekshir, 45000);
     royxat.catch(() => {});
     const tekshirV = () => { if (!document.hidden && Date.now() - tek > 300000) { tek = Date.now(); royxat.then((r) => r.update()).catch(() => {}); } };
     document.addEventListener('visibilitychange', tekshirV); setInterval(tekshirV, 600000);
-    navigator.serviceWorker.addEventListener('message', async (e) => { await tekshir(); if (e.data?.och && H.d) vazifaOyna(e.data.och); });
+    navigator.serviceWorker.addEventListener('message', async (e) => { await tekshir(); if (e.data?.och && H.d) vazifaOyna(e.data.och, e.data.m ? 'muhokama' : 'vazifa'); });
     try { OBUNA = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription() || null; } catch {}
   }
   if (!await ombor.ol('token')) return kirishChiz(false);

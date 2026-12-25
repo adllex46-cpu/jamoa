@@ -7,7 +7,7 @@ const JADVAL = {
   Xodimlar: ['id', 'ism', 'familiya', 'email', 'telefon', 'lavozim', 'rol', 'faol', 'yaratilgan', 'yonalish', 'rahbar'],
   Vazifalar: ['id', 'nom', 'tavsif', 'kategoriya', 'muhimlik', 'holat', 'masullar', 'boshlanish', 'muddat', 'jarayon',
     'rahbar_izohi', 'qaytarish_sababi', 'yaratgan', 'yaratilgan', 'topshirilgan', 'tasdiqlangan', 'yonalish'],
-  Izohlar: ['id', 'vazifa', 'muallif', 'matn', 'yaratilgan'],
+  Izohlar: ['id', 'vazifa', 'muallif', 'matn', 'yaratilgan', 'javob'],
   Fayllar: ['id', 'vazifa', 'yuklagan', 'nom', 'hajm', 'turi', 'drive_id', 'yaratilgan'],
   Bildirishnomalar: ['id', 'kimga', 'vazifa', 'tur', 'sarlavha', 'matn', 'yaratilgan', 'oqilgan'],
   Tarix: ['id', 'kim', 'vazifa', 'amal', 'tafsilot', 'yaratilgan'],
@@ -91,6 +91,8 @@ const matn_ = (v) => (v instanceof Date ? v.toISOString() : v === null || v === 
 function oqi_(n) {
   if (OQILGAN_[n]) return OQILGAN_[n];
   const q = varaq_(n).getDataRange().getValues(), bosh = q.shift().map(String);
+  // Yangi versiya oxiriga ustun qo'shgan bo'lsa, sarlavhasi o'zi yoziladi.
+  if (bosh.filter(Boolean).length < JADVAL[n].length && bosh.filter(Boolean).every((b, j) => b === JADVAL[n][j])) varaq_(n).getRange(1, 1, 1, JADVAL[n].length).setValues([JADVAL[n]]);
   const r = [];
   q.forEach((v, i) => {
     const o = { _q: i + 2 };
@@ -204,7 +206,7 @@ function doPost(e) {
     if (bormi(OQISH)) return javob_({ ok: true, r: OQISH[b.amal](b, men) });
     if (!bormi(YOZISH)) throw new Xato("Noma'lum amal.");
     NAVBAT_.length = 0;
-    const r = qulfda_(() => { const j = YOZISH[b.amal](b, men); versiya_(true); return j; });
+    const r = qulfda_(() => { const j = YOZISH[b.amal](b, men); if (b.amal !== 'oqildi') versiya_(true); return j; });
     try { xabarTarqat_(); } catch (x) { console.error(x); }
     // Yangilangan ma'lumot shu javobning o'zida ketadi, ilova ikkinchi marta so'ramaydi.
     return javob_({ ok: true, r: r || {}, d: b.amal === 'chiqish' ? null : OQISH.hammasi(b, kim_(b.token)) });
@@ -281,6 +283,7 @@ const OQISH = {
   },
 };
 
+const izohMatn_ = (men, m) => ism_(men) + ': ' + m.slice(0, 200);
 const ism_ = (x) => (x.ism + ' ' + x.familiya).trim();
 const kes_ = (s, n) => String(s === null || s === undefined ? '' : s).trim().slice(0, n);
 const adminmi_ = (men) => { if (!men.admin) throw new Xato("Bu ish uchun bosh rahbar huquqi kerak."); };
@@ -402,10 +405,24 @@ const YOZISH = {
     bildir_(masul_(v), men, v, 'bekor', 'Vazifa bekor qilindi', v.nom);
   },
   izoh: (b, men) => {
-    const v = vazifa_(b.id, men), m = kes_(b.matn, 4000);
-    if (!m) throw new Xato('Izoh yozing.');
-    qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: m, yaratilgan: hozir_() });
-    bildir_(masul_(v).concat(rahbarlar_(v)), men, v, 'izoh', 'Yangi izoh: ' + v.nom, ism_(men) + ': ' + m.slice(0, 200));
+    const v = vazifa_(b.id, men), m = kes_(b.matn, 4000), k = 'K_' + men.id + '_' + kes_(b.kalit, 40);
+    if (!m) throw new Xato('Xabar yozing.');
+    if (b.kalit && kesh_().get(k)) return; // aloqa uzilib qayta yuborilgan, xabar allaqachon saqlangan
+    const j = b.javob ? top_('Izohlar', b.javob) : null, kimga = j && j.vazifa === v.id ? j.muallif : '';
+    qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: m, yaratilgan: hozir_(), javob: kimga ? j.id : '' });
+    if (b.kalit) kesh_().put(k, '1', 3600);
+    const hamma = masul_(v).concat(rahbarlar_(v)), matn = izohMatn_(men, m);
+    bildir_(hamma.filter((x) => x === kimga), men, v, 'izoh', 'Sizga javob: ' + v.nom, matn);
+    bildir_(hamma.filter((x) => x !== kimga), men, v, 'izoh', 'Muhokama: ' + v.nom, matn);
+  },
+  izohOchir: (b, men) => {
+    const i = top_('Izohlar', b.id);
+    if (!i) throw new Xato('Xabar topilmadi.');
+    const v = vazifa_(i.vazifa, men), matn = izohMatn_(men, i.matn);
+    if (i.muallif !== men.id) throw new Xato("Faqat o'zingiz yozgan xabarni o'chira olasiz.");
+    ochir_('Izohlar', (x) => x.id === b.id);
+    ochir_('Bildirishnomalar', (x) => x.vazifa === v.id && x.tur === 'izoh' && x.matn === matn);
+    tarix_(men, v, "Muhokamadagi xabar o'chirildi");
   },
   faylYukla: (b, men) => {
     const v = vazifa_(b.id, men), nom = kes_(b.nom, 180).replace(/[\\/:*?"<>|\x00-\x1f]/g, ' ').trim() || 'fayl';
@@ -503,7 +520,7 @@ const NAVBAT_ = [];
 function bildir_(kimga, men, v, tur, sarlavha, matn) {
   kimga.filter((x, i, a) => x !== men.id && a.indexOf(x) === i).forEach((x) => {
     qosh_('Bildirishnomalar', { kimga: x, vazifa: v.id, tur: tur, sarlavha: sarlavha, matn: matn, yaratilgan: hozir_(), oqilgan: '' });
-    NAVBAT_.push({ kimga: x, sarlavha: sarlavha, matn: matn, email: tur !== 'izoh' && tur !== 'fayl' });
+    NAVBAT_.push({ kimga: x, sarlavha: sarlavha, matn: matn, email: tur !== 'fayl', siyrak: tur === 'izoh' ? 'M_' + x + '_' + v.id : '' });
   });
 }
 // Qurilmasi ulangan xodimga push, ulanmaganiga email ketadi.
@@ -530,9 +547,11 @@ function xabarTarqat_() {
   }
   const x = oqi_('Xodimlar');
   Object.keys(kerak).forEach((id) => {
-    const n = NAVBAT_.filter((y) => y.kimga === id && y.email);
+    const n = NAVBAT_.filter((y) => y.kimga === id && y.email && !(y.siyrak && kesh_().get(y.siyrak)));
     if (bor[id] || !n.length || MailApp.getRemainingDailyQuota() < 25) return; // 25 ta xat kirish kodlariga qoladi
     const k = x.find((y) => y.id === id);
+    // Muhokama bo'yicha bitta vazifadan 3 soatda bitta xat: har xabarga xat ketmaydi.
+    n.forEach((y) => { if (y.siyrak) kesh_().put(y.siyrak, '1', 10800); });
     if (k && k.faol === 'ha') MailApp.sendEmail({ to: k.email, name: 'JAMOA', subject: n.length > 1 ? n.length + ' ta yangi xabar' : n[0].sarlavha,
       body: n.map((y) => (n.length > 1 ? y.sarlavha + ': ' : '') + y.matn).join('\n') + '\n\nOchish: ' + SAYT });
   });
