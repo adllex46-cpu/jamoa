@@ -26,10 +26,11 @@ const av = (id) => { const x = odam(id); return `<span class="av" title="${esc(i
 const masul = (v) => v.masullar.split(',').filter(Boolean);
 const men = () => H.d.men;
 try { H.kor = localStorage.kor || 'royxat'; } catch {}
+const oxirgi = (u) => u?.oxirgi && (kk(u.oxirgi) === kk(new Date()) ? 'bugun ' + vaqt(u.oxirgi).slice(11) : vaqt(u.oxirgi));
 function ulan(x, qisqa) {
   const u = H.d.ulanish?.[x.id]; if (!u) return '';
   if (qisqa) return `<div class="kich"><i class="nuqta ${u.qurilma ? 'bor' : ''}"></i>${u.qurilma ? 'Ulangan' : u.oxirgi ? 'Chiqib ketgan' : 'Hali kirmagan'}</div>`;
-  const o = u.oxirgi && (kk(u.oxirgi) === kk(new Date()) ? 'bugun ' + vaqt(u.oxirgi).slice(11) : vaqt(u.oxirgi));
+  const o = oxirgi(u);
   return `<p class="kich ulan"><i class="nuqta ${u.qurilma ? 'bor' : ''}"></i>${u.qurilma ? `Ulangan${o ? `, oxirgi marta ${o}` : ''}` : u.oxirgi ? `Chiqib ketgan, oxirgi marta ${o}` : 'Hali kirmagan'}${u.qurilma ? `<br>${u.push ? `Bildirishnoma yoqilgan${u.push > 1 ? ` (${u.push} qurilma)` : ''}` : 'Bildirishnoma yoqilmagan, muhim xabar emailga boradi'}` : ''}</p>`;
 }
 const jamoam = () => men().jamoa || [], rahbar = () => men().admin || jamoam().length > 0;
@@ -203,6 +204,7 @@ const KOR = {
     ${blok('Yaqin 7 kunda muddati keladi', Y.length, '', Y.length ? s5(Y).map((y) => qator(y)).join('') : '<p class="bosh-q">Yaqin kunlarda muddat yo\'q.</p>', Y.length > 5 ? 'JARAYONDA' : '')}
     ${oz.length ? blok("O'zimning vazifalarim", oz.length, '', s5(oz).map((y) => qator(y, { x: false })).join(''), '') : ''}
     </div><div>${blok('Xodimlar', x.length, '', x.map(([e, y]) => `<div class="xq"><button class="xq-b" data-xv="${e.id}"><i class="nuqta ${H.d.ulanish?.[e.id]?.qurilma ? 'bor' : ''}" title="${H.d.ulanish?.[e.id]?.qurilma ? 'Ulangan' : 'Ulanmagan'}"></i><strong>${esc(ism(e.id))}</strong><span class="kich">${[y.kech && `<b class="qizilm">${y.kech} kechikkan</b>`, y.ochiq && `${y.ochiq} jarayonda`, y.tek && `${y.tek} tekshiruvda`].filter(Boolean).join(', ') || '<span class="xira">Ochiq vazifasi yo\'q</span>'}</span>
+      <span class="kich xira">${H.d.ulanish?.[e.id]?.oxirgi ? `Oxirgi marta kirgan: ${oxirgi(H.d.ulanish[e.id])}` : 'Ilovaga hali kirmagan'}</span>
       <span class="yuk" aria-hidden="true"><i class="qizilf" style="width:${y.kech / eng * 100}%"></i><i class="kof" style="width:${y.ochiq / eng * 100}%"></i><i class="sariqf" style="width:${y.tek / eng * 100}%"></i></span></button>${men().admin || jamoam().includes(e.id) ? `<button class="tug kichik" data-a="yangi" data-kimga="${e.id}" aria-label="${esc(ism(e.id))}ga vazifa berish">+ Vazifa</button>` : ''}</div>`).join(''))}</div></div>`;
   },
   // Xodimning ish stoli: nimani birinchi qilish kerakligi tepada.

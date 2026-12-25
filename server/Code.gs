@@ -165,7 +165,8 @@ function kir_(b) {
   xossa_().setProperty('S_' + xesh_(token), JSON.stringify({ x: x.id, tugash: Date.now() + SESSIYA_KUN * 864e5 }));
   return { token: token };
 }
-function kim_(token) {
+// jim: so'rovni odam emas, bildirishnoma xizmati yubordi, faollik hisoblanmaydi.
+function kim_(token, jim) {
   if (!token) throw new Xato('KIRISH');
   const h = xesh_(String(token)), k = kesh_();
   let s = k.get('S_' + h);
@@ -180,7 +181,7 @@ function kim_(token) {
   x.jamoa = x.admin ? [] : JSON.parse(r).filter((y) => y.rahbar === x.id && y.faol === 'ha').map((y) => y.id);
   x.sessiya = h;
   // Oxirgi faollik: 10 daqiqada ko'pi bilan bir marta yoziladi.
-  if (!k.get('F_' + x.id)) { k.put('F_' + x.id, '1', 600); xossa_().setProperty('F_' + x.id, hozir_()); }
+  if (!jim && !k.get('F_' + x.id)) { k.put('F_' + x.id, '1', 600); xossa_().setProperty('F_' + x.id, hozir_()); }
   return x;
 }
 function sessiyalarniYop_(id) {
@@ -198,7 +199,7 @@ function doPost(e) {
   try {
     if (b.amal === 'kod') return javob_({ ok: true, r: qulfda_(() => kodYubor_(b)) });
     if (b.amal === 'kir') return javob_({ ok: true, r: qulfda_(() => kir_(b)) });
-    const men = kim_(b.token);
+    const men = kim_(b.token, b.amal === 'push');
     const bormi = (o) => Object.prototype.hasOwnProperty.call(o, b.amal);
     if (bormi(OQISH)) return javob_({ ok: true, r: OQISH[b.amal](b, men) });
     if (!bormi(YOZISH)) throw new Xato("Noma'lum amal.");
