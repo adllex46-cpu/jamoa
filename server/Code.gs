@@ -6,7 +6,7 @@
 const JADVAL = {
   Xodimlar: ['id', 'ism', 'familiya', 'email', 'telefon', 'lavozim', 'rol', 'faol', 'yaratilgan', 'yonalish', 'rahbar'],
   Vazifalar: ['id', 'nom', 'tavsif', 'kategoriya', 'muhimlik', 'holat', 'masullar', 'boshlanish', 'muddat', 'jarayon',
-    'rahbar_izohi', 'qaytarish_sababi', 'yaratgan', 'yaratilgan', 'topshirilgan', 'tasdiqlangan', 'yonalish'],
+    'rahbar_izohi', 'qaytarish_sababi', 'yaratgan', 'yaratilgan', 'topshirilgan', 'tasdiqlangan', 'yonalish', 'bajarganlar', 'eslatma'],
   Izohlar: ['id', 'vazifa', 'muallif', 'matn', 'yaratilgan', 'javob'],
   Fayllar: ['id', 'vazifa', 'yuklagan', 'nom', 'hajm', 'turi', 'drive_id', 'yaratilgan'],
   Bildirishnomalar: ['id', 'kimga', 'vazifa', 'tur', 'sarlavha', 'matn', 'yaratilgan', 'oqilgan'],
@@ -58,6 +58,8 @@ function ornatish() {
   p.deleteProperty('KALIT');
   ScriptApp.getProjectTriggers().forEach((t) => ScriptApp.deleteTrigger(t));
   ScriptApp.newTrigger('kunlik').timeBased().everyDays(1).atHour(21).inTimezone('Asia/Tashkent').create();
+  ScriptApp.newTrigger('ertalab').timeBased().everyDays(1).atHour(8).nearMinute(30).inTimezone('Asia/Tashkent').create();
+  ScriptApp.newTrigger('soatlik').timeBased().everyHours(1).create();
   kesh_().remove('XODIMLAR');
   MailApp.getRemainingDailyQuota();
   console.log('Tayyor. Papka: ' + papka.getUrl());
@@ -240,7 +242,17 @@ const jamoa_ = (id) => oqi_('Xodimlar').filter((x) => x.rahbar === id && x.faol 
 const mosYonalish_ = (v, x) => !v.yonalish || !x.yonalish || v.yonalish === x.yonalish;
 const nazorat_ = (v, men) => men.jamoa.length > 0 && mosYonalish_(v, men) && masul_(v).some((x) => men.jamoa.indexOf(x) >= 0);
 const korinadi_ = (v, men) => men.admin || masul_(v).indexOf(men.id) >= 0 || boshqaradi_(v, men) || nazorat_(v, men);
-const boshqaradi_ = (v, men) => men.admin || (men.jamoa.length > 0 && v.yaratgan === men.id);
+// Rahbar o'zi bergan vazifani va xodimi o'ziga kiritgan vazifani boshqaradi. O'zi bajaradigan vazifani o'zi tasdiqlay olmaydi.
+const boshqaradi_ = (v, men) => men.admin || (men.jamoa.length > 0 && ((v.yaratgan === men.id && masul_(v).indexOf(men.id) < 0) || (men.jamoa.indexOf(v.yaratgan) >= 0 && mosYonalish_(v, men))));
+// O'ziga vazifa kiritgan odam uni muddati o'tguncha tuzata oladi, muddat o'zgarsa rahbarga xabar boradi.
+const tahrirlaydi_ = (v, men) => boshqaradi_(v, men) || (v.yaratgan === men.id && masul_(v).indexOf(men.id) >= 0 && v.holat === 'JARAYONDA' && v.muddat > hozir_());
+// Bir necha kishilik vazifada kim o'z qismini qachon bajargani: "X4=vaqt,X6=vaqt".
+const qism_ = (v) => { const r = {}, m = masul_(v); String(v.bajarganlar || '').split(',').forEach((q) => { const i = q.indexOf('='); if (i > 0 && m.indexOf(q.slice(0, i)) >= 0) r[q.slice(0, i)] = q.slice(i + 1); }); return r; };
+const qismMatn_ = (o) => Object.keys(o).map((k) => k + '=' + o[k]).join(',');
+const faolmi_ = (id) => { const x = top_('Xodimlar', id); return !!x && x.faol === 'ha'; };
+const qolgan_ = (v) => { const q = qism_(v); return masul_(v).filter((x) => !q[x] && faolmi_(x)); };
+const sanaM_ = (s) => Utilities.formatDate(new Date(s), 'Asia/Tashkent', 'dd.MM.yyyy HH:mm');
+const nomlar_ = (ids) => ids.map((i) => { const x = top_('Xodimlar', i); return x ? x.ism : ''; }).filter(Boolean).join(', ');
 // Rahbar uchun: xodim kirganmi, nechta qurilmada bildirishnoma yoqilgan, oxirgi marta qachon ochgan.
 function ulanish_(men) {
   const h = xossa_().getProperties(), r = {};
@@ -266,7 +278,7 @@ const OQISH = {
       ver: ver, men: { id: men.id, admin: men.admin, email: men.email, jamoa: men.jamoa, yonalish: men.yonalish }, vapid: xossa_().getProperty('VAPID_PUB'),
       xodimlar: oqi_('Xodimlar').map((x) => (men.admin ? toza_(x) : { id: x.id, ism: x.ism, familiya: x.familiya, lavozim: x.lavozim, rol: x.rol, faol: x.faol, yonalish: x.yonalish, rahbar: x.rahbar })),
       ulanish: men.admin || men.jamoa.length ? ulanish_(men) : {},
-      vazifalar: vz.map((v) => Object.assign(toza_(v), { boshqara: boshqaradi_(v, men) })),
+      vazifalar: vz.map((v) => Object.assign(toza_(v), { boshqara: boshqaradi_(v, men), tahrir: tahrirlaydi_(v, men) })),
       izohlar: oqi_('Izohlar').filter((i) => bor[i.vazifa]).map(toza_),
       fayllar: oqi_('Fayllar').filter((i) => bor[i.vazifa]).map(toza_),
       xabarlar: oxiri('Bildirishnomalar', (x) => x.kimga === men.id, 100),
@@ -308,20 +320,21 @@ function vazifa_(id, men) {
   if (!v || !korinadi_(v, men)) throw new Xato('Vazifa topilmadi.');
   return v;
 }
-function vazifaMaydon_(b, men, eski) {
+function vazifaMaydon_(b, men, eski, izoh) {
   const nom = kes_(b.nom, 300);
   if (!nom) throw new Xato('Vazifa nomini yozing.');
   const faol = {};
   oqi_('Xodimlar').forEach((x) => { if (x.faol === 'ha') faol[x.id] = 1; });
   const m = (Array.isArray(b.masullar) ? b.masullar : []).filter((x, i, a) => faol[x] && a.indexOf(x) === i);
   if (!m.length) throw new Xato("Kamida bitta mas'ul xodimni tanlang.");
-  if (!men.admin && m.some((x) => men.jamoa.indexOf(x) < 0 && eski.indexOf(x) < 0)) throw new Xato("Faqat o'zingizga bo'ysunadigan xodimlarga vazifa bera olasiz.");
+  if (!men.admin && m.some((x) => x !== men.id && men.jamoa.indexOf(x) < 0 && eski.indexOf(x) < 0)) throw new Xato(men.jamoa.length ? "Faqat o'zingizga bo'ysunadigan xodimlarga vazifa bera olasiz." : "Faqat o'zingizga vazifa kirita olasiz.");
   const muddat = sana_(b.muddat), bosh = sana_(b.boshlanish) || hozir_();
   if (!muddat) throw new Xato('Muddatni belgilang.');
   if (muddat <= bosh) throw new Xato('Muddat boshlanishdan keyin bo\'lishi kerak.');
+  if (!men.admin && m.indexOf(men.id) >= 0 && muddat <= hozir_()) throw new Xato('Muddat kelgusi vaqtda bo\'lishi kerak.');
   return { nom: nom, tavsif: kes_(b.tavsif, 8000), kategoriya: kes_(b.kategoriya, 60) || 'Umumiy',
     muhimlik: ['YUQORI', 'ORTA', 'PAST'].indexOf(b.muhimlik) >= 0 ? b.muhimlik : 'ORTA',
-    masullar: m.join(','), boshlanish: bosh, muddat: muddat, rahbar_izohi: kes_(b.rahbar_izohi, 4000),
+    masullar: m.join(','), boshlanish: bosh, muddat: muddat, rahbar_izohi: men.admin || men.jamoa.length ? kes_(b.rahbar_izohi, 4000) : kes_(izoh, 4000),
     yonalish: !men.admin ? men.yonalish : YONALISH.indexOf(b.yonalish) >= 0 ? b.yonalish : '' };
 }
 const tarix_ = (men, v, amal, t) => qosh_('Tarix', { kim: men.id, vazifa: v ? v.id : '', amal: amal, tafsilot: t || (v ? v.nom : ''), yaratilgan: hozir_() });
@@ -330,18 +343,20 @@ const rahbarlar_ = (v) => oqi_('Xodimlar').filter((x) => x.faol === 'ha').filter
 
 const YOZISH = {
   vazifaYarat: (b, men) => {
-    if (!men.admin && !men.jamoa.length) throw new Xato('Vazifa berish uchun rahbar huquqi kerak.');
     const v = qosh_('Vazifalar', Object.assign(vazifaMaydon_(b, men, []), { holat: 'JARAYONDA', jarayon: '0', yaratgan: men.id, yaratilgan: hozir_() }));
     tarix_(men, v, 'Vazifa berildi');
     bildir_(masul_(v), men, v, 'yangi', 'Sizga yangi vazifa keldi', v.nom);
+    if (!men.admin && masul_(v).indexOf(men.id) >= 0) bildir_(rahbarlar_(v), men, v, 'ozi', "Xodim o'ziga vazifa kiritdi", ism_(men) + ': ' + v.nom + '. Muddat: ' + sanaM_(v.muddat));
     return { id: v.id };
   },
   vazifaTahrir: (b, men) => {
-    const v = boshqar_(b.id, men), eski = masul_(v), eskiMuddat = v.muddat;
-    yangila_('Vazifalar', v, vazifaMaydon_(b, men, eski));
+    const v = vazifa_(b.id, men), eski = masul_(v), eskiMuddat = v.muddat, oziniki = !boshqaradi_(v, men);
+    if (!tahrirlaydi_(v, men)) throw new Xato('Bu vazifani faqat uni bergan rahbar yoki bosh rahbar boshqaradi.');
+    yangila_('Vazifalar', v, vazifaMaydon_(b, men, eski, v.rahbar_izohi));
     tarix_(men, v, 'Vazifa tahrirlandi');
     bildir_(masul_(v).filter((x) => eski.indexOf(x) < 0), men, v, 'yangi', 'Sizga yangi vazifa keldi', v.nom);
     if (eskiMuddat !== v.muddat) bildir_(masul_(v).filter((x) => eski.indexOf(x) >= 0), men, v, 'muddat', "Vazifa muddati o'zgardi", v.nom);
+    if (oziniki && eskiMuddat !== v.muddat) bildir_(rahbarlar_(v), men, v, 'ozi', "Xodim vazifa muddatini o'zgartirdi", ism_(men) + ': ' + v.nom + '. ' + sanaM_(eskiMuddat) + ' → ' + sanaM_(v.muddat));
   },
   vazifaOchir: (b, men) => {
     const v = boshqar_(b.id, men);
@@ -357,12 +372,35 @@ const YOZISH = {
     yangila_('Vazifalar', v, { jarayon: n });
   },
   topshir: (b, men) => {
-    const v = bajaradi_(b.id, men);
+    const v = bajaradi_(b.id, men), m = masul_(v), izoh = kes_(b.izoh, 4000), q = qism_(v);
     if (v.holat !== 'JARAYONDA') throw new Xato('Bu vazifa hozir jarayonda emas.');
+    if (b.hamma && !boshqaradi_(v, men)) throw new Xato("Vazifani hamma uchun faqat rahbar topshiradi.");
+    let qoldi = [];
+    if (m.length > 1 && m.indexOf(men.id) >= 0 && !b.hamma) {
+      const oldin = !!q[men.id];
+      if (!oldin) q[men.id] = hozir_();
+      yangila_('Vazifalar', v, { bajarganlar: qismMatn_(q) });
+      qoldi = qolgan_(v);
+      if (oldin && qoldi.length) throw new Xato("Siz o'z qismingizni belgilab bo'lgansiz.");
+    }
+    if (izoh) qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: izoh, yaratilgan: hozir_() });
+    if (qoldi.length) {
+      const n = Object.keys(q).length, j = n + '/' + (n + qoldi.length);
+      yangila_('Vazifalar', v, { jarayon: Math.max(Number(v.jarayon) || 0, Math.round(n / (n + qoldi.length) * 100)) });
+      tarix_(men, v, "O'z qismini bajardi (" + j + ')');
+      bildir_(m.concat(rahbarlar_(v)), men, v, 'qism', 'Qism bajarildi: ' + j, ism_(men) + ': ' + v.nom + '. Kutilmoqda: ' + nomlar_(qoldi));
+      return;
+    }
     yangila_('Vazifalar', v, { holat: 'TEKSHIRUVDA', jarayon: 100, topshirilgan: hozir_(), tasdiqlangan: '' });
-    if (kes_(b.izoh, 4000)) qosh_('Izohlar', { vazifa: v.id, muallif: men.id, matn: kes_(b.izoh, 4000), yaratilgan: hozir_() });
     tarix_(men, v, 'Vazifa bajarildi');
-    bildir_(rahbarlar_(v), men, v, 'bajarildi', 'Vazifa bajarildi', ism_(men) + ': ' + v.nom);
+    bildir_(rahbarlar_(v), men, v, 'bajarildi', 'Vazifa bajarildi', (m.length > 1 && !b.hamma ? nomlar_(m) : ism_(men)) + ': ' + v.nom);
+  },
+  qismBekor: (b, men) => {
+    const v = vazifa_(b.id, men), q = qism_(v);
+    if (v.holat !== 'JARAYONDA' || !q[men.id]) throw new Xato("Qaytarib olinadigan qism yo'q.");
+    delete q[men.id];
+    yangila_('Vazifalar', v, { bajarganlar: qismMatn_(q) });
+    tarix_(men, v, "O'z qismini qayta ochdi");
   },
   tasdiqla: (b, men) => {
     const vs = (Array.isArray(b.ids) ? b.ids.slice(0, 50) : [b.id]).map((i) => boshqar_(i, men));
@@ -380,7 +418,7 @@ const YOZISH = {
     if (kesh_().get(k)) throw new Xato("Bu vazifa bo'yicha yaqinda eslatilgan. Bir soatdan keyin yana yuborish mumkin.");
     kesh_().put(k, '1', 3600);
     tarix_(men, v, 'Eslatma yuborildi');
-    bildir_(masul_(v), men, v, 'eslatma', v.muddat < hozir_() ? "Muddati o'tgan vazifa" : 'Vazifa haqida eslatma', v.nom);
+    bildir_(qolgan_(v), men, v, 'eslatma', v.muddat < hozir_() ? "Muddati o'tgan vazifa" : 'Vazifa haqida eslatma', v.nom);
   },
   muddat: (b, men) => {
     const v = boshqar_(b.id, men), m = sana_(b.muddat);
@@ -394,9 +432,13 @@ const YOZISH = {
     const v = boshqar_(b.id, men), s = kes_(b.sabab, 4000);
     if (['TEKSHIRUVDA', 'BAJARILDI', 'BEKOR'].indexOf(v.holat) < 0) throw new Xato('Vazifa allaqachon jarayonda.');
     if (!s) throw new Xato('Sababini yozing.');
-    yangila_('Vazifalar', v, { holat: 'JARAYONDA', jarayon: 0, qaytarish_sababi: s, topshirilgan: '', tasdiqlangan: '' });
+    // Bir necha kishilik vazifada faqat tanlanganlarning qismi qaytadi, qolganlarniki bajarilgan bo'lib turadi.
+    const m = masul_(v), kim = Array.isArray(b.kimlar) ? m.filter((x) => b.kimlar.indexOf(x) >= 0) : m, eskiQ = qism_(v), q = {};
+    if (!kim.length) throw new Xato('Kimga qaytarishni tanlang.');
+    if (m.length > 1 && v.holat !== 'BEKOR') m.filter((x) => kim.indexOf(x) < 0).forEach((x) => { q[x] = eskiQ[x] || v.topshirilgan || hozir_(); });
+    yangila_('Vazifalar', v, { holat: 'JARAYONDA', jarayon: Math.round(Object.keys(q).length / m.length * 100), qaytarish_sababi: s, topshirilgan: '', tasdiqlangan: '', bajarganlar: qismMatn_(q) });
     tarix_(men, v, 'Qayta ishlashga qaytarildi');
-    bildir_(masul_(v), men, v, 'qaytdi', 'Vazifa qayta ishlashga qaytdi', v.nom + ': ' + s);
+    bildir_(kim, men, v, 'qaytdi', 'Vazifa qayta ishlashga qaytdi', v.nom + ': ' + s);
   },
   bekor: (b, men) => {
     const v = boshqar_(b.id, men);
@@ -520,7 +562,7 @@ const NAVBAT_ = [];
 function bildir_(kimga, men, v, tur, sarlavha, matn) {
   kimga.filter((x, i, a) => x !== men.id && a.indexOf(x) === i).forEach((x) => {
     qosh_('Bildirishnomalar', { kimga: x, vazifa: v.id, tur: tur, sarlavha: sarlavha, matn: matn, yaratilgan: hozir_(), oqilgan: '' });
-    NAVBAT_.push({ kimga: x, sarlavha: sarlavha, matn: matn, email: tur !== 'fayl', siyrak: tur === 'izoh' ? 'M_' + x + '_' + v.id : '' });
+    NAVBAT_.push({ kimga: x, sarlavha: sarlavha, matn: matn, email: tur !== 'fayl' && tur !== 'qism', siyrak: tur === 'izoh' ? 'M_' + x + '_' + v.id : '' });
   });
 }
 // Qurilmasi ulangan xodimga push, ulanmaganiga email ketadi.
@@ -555,6 +597,55 @@ function xabarTarqat_() {
     if (k && k.faol === 'ha') MailApp.sendEmail({ to: k.email, name: 'JAMOA', subject: n.length > 1 ? n.length + ' ta yangi xabar' : n[0].sarlavha,
       body: n.map((y) => (n.length > 1 ? y.sarlavha + ': ' : '') + y.matn).join('\n') + '\n\nOchish: ' + SAYT });
   });
+}
+
+/* ---------- Avtomatik eslatmalar ---------- */
+const TIZIM = { id: '' };
+const hafta_ = () => Number(Utilities.formatDate(new Date(), 'Asia/Tashkent', 'u')); // 1 dushanba, 7 yakshanba
+// Har soatda: muddat yaqinlashsa, o'tsa va 3 kundan ko'p kechiksa. Har bosqich bir marta. Yakshanba va kechasi jim.
+function soatlik() {
+  const soat = Number(Utilities.formatDate(new Date(), 'Asia/Tashkent', 'H')), kun = hafta_();
+  if (soat < 8 || soat >= 20 || kun === 7) return;
+  NAVBAT_.length = 0;
+  qulfda_(() => {
+    const h = Date.now();
+    oqi_('Vazifalar').filter((v) => v.holat === 'JARAYONDA' && v.muddat).forEach((v) => {
+      const q = new Date(v.muddat).getTime() - h, b = q > 864e5 * (kun === 6 ? 2 : 1) ? 0 : q > 0 ? 1 : q > -3 * 864e5 ? 2 : 3;
+      const e = String(v.eslatma || '').split('|');
+      if (b <= (e[0] === v.muddat ? Number(e[1]) : 0) || (b === 1 && h - new Date(v.yaratilgan).getTime() < 3 * 36e5)) return;
+      const kim = qolgan_(v), m = v.nom + '. Muddat: ' + sanaM_(v.muddat);
+      yangila_('Vazifalar', v, { eslatma: v.muddat + '|' + b });
+      if (b === 1) bildir_(kim, TIZIM, v, 'eslatma', 'Vazifa muddati yaqin', m);
+      if (b === 2) bildir_(kim, TIZIM, v, 'eslatma', "Vazifa muddati o'tdi", m);
+      if (b === 3) {
+        const k = Math.floor(-q / 864e5) + ' kun kechikdi';
+        bildir_(kim, TIZIM, v, 'eslatma', 'Vazifangiz ' + k, m);
+        bildir_(rahbarlar_(v).filter((x) => kim.indexOf(x) < 0), TIZIM, v, 'eslatma', 'Vazifa ' + k, nomlar_(kim) + ': ' + m);
+      }
+    });
+    if (NAVBAT_.length) versiya_(true);
+  });
+  xabarTarqat_();
+}
+// Dushanbadan shanbagacha, taxminan 08:30 da: har kimga bugungi holat bitta xabarda. Aytadigan gap bo'lmasa, yuborilmaydi.
+function ertalab() {
+  if (hafta_() === 7) return;
+  NAVBAT_.length = 0;
+  qulfda_(() => {
+    const kunS = (d) => Utilities.formatDate(d, 'Asia/Tashkent', 'yyyy-MM-dd'), h = hozir_(), bugun = kunS(new Date()), vz = oqi_('Vazifalar');
+    const qator = (nom, l) => (l.length ? nom + ': ' + l.length + ' ta (' + l.slice(0, 3).map((v) => v.nom.slice(0, 70)).join('; ') + (l.length > 3 ? ' va yana ' + (l.length - 3) + ' ta' : '') + ')' : '');
+    const kech = (v) => v.muddat < h, bug = (v) => !kech(v) && kunS(new Date(v.muddat)) === bugun, tartib = (a, b) => (a.muddat < b.muddat ? -1 : 1);
+    oqi_('Xodimlar').filter((x) => x.faol === 'ha').forEach((x) => {
+      const men = { id: x.id, admin: x.rol === 'ADMIN', yonalish: x.yonalish, jamoa: jamoa_(x.id) }, j = vz.filter((v) => v.holat === 'JARAYONDA').sort(tartib);
+      const oz = j.filter((v) => qolgan_(v).indexOf(x.id) >= 0), jm = men.admin || men.jamoa.length ? j.filter((v) => (men.admin || nazorat_(v, men)) && oz.indexOf(v) < 0) : [];
+      const t = men.admin || men.jamoa.length ? vz.filter((v) => v.holat === 'TEKSHIRUVDA' && boshqaradi_(v, men)).length : 0, r = !!(men.admin || men.jamoa.length);
+      const m = [t ? 'Tasdiqlashingiz kerak: ' + t + ' ta' : '', qator('Jamoada kechikkan', jm.filter(kech)), qator('Jamoada bugun muddati', jm.filter(bug)),
+        qator(r ? "O'zingizda kechikkan" : 'Kechikkan', oz.filter(kech)), qator(r ? "O'zingizda bugun muddati" : 'Bugun muddati', oz.filter(bug))].filter(Boolean).join('\n');
+      if (m) bildir_([x.id], TIZIM, TIZIM, 'xulosa', r ? 'Jamoaning bugungi holati' : 'Bugungi ishlaringiz', m);
+    });
+    if (NAVBAT_.length) versiya_(true);
+  });
+  xabarTarqat_();
 }
 
 /* ---------- Web Push imzosi (VAPID, ES256) ---------- */
