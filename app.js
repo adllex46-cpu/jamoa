@@ -10,6 +10,7 @@ const IKON = {
   panel: '<path d="M4 4h7v7H4zM13 4h7v4h-7zM13 11h7v9h-7zM4 14h7v6H4z"/>', vazifalar: '<path d="M4 6l2 2 3-3M4 14l2 2 3-3M12 7h8M12 15h8"/>',
   xodimlar: '<circle cx="9" cy="8" r="3.5"/><path d="M3 20c0-3.5 2.7-6 6-6s6 2.5 6 6M16 5a3.5 3.5 0 010 6.5M18 14.500c2 .8 3 2.800 3 5.500"/>',
   tuzilma: '<rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/>',
+  sud: '<path d="M12 4v16M7 20h10M5 7h14M5 7l-3 7h6zM19 7l-3 7h6z"/>',
   kalendar: '<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M8 3v4M16 3v4"/>', hisobot: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
   tarix: '<path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.700L4 9M4 4v5h5M12 8v4l3 2"/>', sozlama: '<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.600 5.600l2.100 2.100M16.300 16.300l2.100 2.100M18.400 5.600l-2.100 2.100M7.700 16.300l-2.100 2.100"/>',
   chiqish: '<path d="M10 4H5v16h5M14 8l4 4-4 4M18 12H9"/>', qong: '<path d="M6 16V11a6 6 0 0112 0v5l2 2H4zM10 21h4"/>', menyu: '<path d="M4 7h16M4 12h16M4 17h16"/>',
@@ -129,7 +130,7 @@ function kirishChiz(kod) {
 }
 
 /* ---------- Qobiq ---------- */
-const SAHIFA = () => [['panel', 'Boshqaruv paneli'], ['vazifalar', 'Vazifalar'], ['tuzilma', 'Tuzilma'], ...(men().admin ? [['xodimlar', 'Xodimlar']] : []), ['kalendar', 'Kalendar'],
+const SAHIFA = () => [['panel', 'Boshqaruv paneli'], ['vazifalar', 'Vazifalar'], ['tuzilma', 'Tuzilma'], ...(men().admin ? [['xodimlar', 'Xodimlar']] : []), ['kalendar', 'Kalendar'], ...(H.d.sud ? [['sud', 'Sud ishlari']] : []),
   ...(rahbar() ? [['hisobot', 'Hisobotlar'], ['tarix', 'Faoliyat tarixi']] : []), ['sozlama', 'Sozlamalar']];
 function chiz(fon) {
   if (!H.d) return;
@@ -138,14 +139,14 @@ function chiz(fon) {
   document.title = (oqilmagan ? `(${oqilmagan}) ` : '') + 'JAMOA';
   if (navigator.setAppBadge) (oqilmagan ? navigator.setAppBadge(oqilmagan) : navigator.clearAppBadge()).catch(() => {});
   ilova.innerHTML = `<div class="tuz"><aside class="${menyu ? 'ochiq' : ''}"><div class="brend"><img src="icon-192.png" alt="">JAMOA</div>
-  ${SAHIFA().map(([a, n]) => [a, a === 'panel' && !rahbar() ? 'Mening ishlarim' : n]).map(([a, n]) => `<button data-s="${a}" ${H.sahifa === a ? 'aria-current="page"' : ''}>${ikon(a)}${n}${a === 'vazifalar' && k ? `<b class="son" title="E'tibor talab qiladi: kechikkan yoki tasdiq kutmoqda">${k}</b>` : ''}</button>`).join('')}
+  ${SAHIFA().map(([a, n]) => [a, a === 'panel' && !rahbar() ? 'Mening ishlarim' : n]).map(([a, n]) => `<button data-s="${a}" ${H.sahifa === a ? 'aria-current="page"' : ''}>${ikon(a)}${n}${a === 'sud' && sudDiqqat() ? `<b class="son" title="Natijasi yozilmagan majlis">${sudDiqqat()}</b>` : ''}${a === 'vazifalar' && k ? `<b class="son" title="E'tibor talab qiladi: kechikkan yoki tasdiq kutmoqda">${k}</b>` : ''}</button>`).join('')}
   <div class="kim"><strong>${esc(ism(men().id))}</strong><div class="kich">${lavozim(odam(men().id))}</div></div><button data-a="chiqish">${ikon('chiqish')}Chiqish</button></aside>
   <div><div class="yuq"><button class="tug menyu" data-a="menyu" aria-label="Menyu">${ikon('menyu')}</button><div class="bosh"><input id="qidir" type="search" placeholder="Vazifa qidirish" aria-label="Vazifa qidirish" value="${esc(H.qidir)}"></div>
   <button class="tug qong" data-a="xabarlar" aria-label="Bildirishnomalar, ${oqilmagan} ta o'qilmagan">${ikon('qong')}${oqilmagan ? `<b>${oqilmagan > 99 ? '99+' : oqilmagan}</b>` : ''}</button></div>
   <main>${H.banner || ''}${KOR[H.sahifa]()}</main></div></div>`;
   if (fid && $('#' + CSS.escape(fid), ilova)) { const e = $('#' + CSS.escape(fid), ilova); e.focus(); try { e.setSelectionRange(poz, poz); } catch {} }
   scrollTo(0, y);
-  if (oyna.open && oyna.dataset.v && !(fon && document.activeElement?.id === 'jar')) { if (vz(oyna.dataset.v)) vazifaOyna(oyna.dataset.v); else oyna.close(); }
+  if (oyna.open && oyna.dataset.v && !(fon && document.activeElement?.id === 'jar')) { if (vz(oyna.dataset.v)) vazifaOyna(oyna.dataset.v); else if (sudI(oyna.dataset.v)) sudOyna(oyna.dataset.v); else oyna.close(); }
 }
 const vz = (id) => H.d.vazifalar.find((v) => v.id === id);
 const sarl = (n, t, o = '') => `<div class="sarl"><div><h1>${n}</h1><p class="xira">${t}</p></div>${o}</div>`;
@@ -262,6 +263,22 @@ const KOR = {
     const OY = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'], b = kk(new Date());
     return sarl(`${OY[m]} ${y}`, 'Vazifalar muddati bo\'yicha', '<div><button class="tug" data-oy="-1">Oldingi</button> <button class="tug" data-oy="0">Bugun</button> <button class="tug" data-oy="1">Keyingi</button></div>') + `<div class="oy">${['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya'].map((x) => `<div class="hk">${x}</div>`).join('')}${'<div class="bosq"></div>'.repeat(bosh)}${[...Array(soni)].map((_, i) => { const k = `${y}-${p2(m + 1)}-${p2(i + 1)}`; return `<div class="${k === b ? 'bugun' : ''}"><span class="kich">${i + 1}</span>${H.d.vazifalar.filter((v) => v.holat !== 'BEKOR' && kk(v.muddat) === k).map((v) => `<button class="${HOLAT[hol(v)][1]}" data-v="${v.id}" title="${esc(v.nom)}">${esc(v.nom)}</button>`).join('')}</div>`; }).join('')}${'<div class="bosq"></div>'.repeat((7 - (bosh + soni) % 7) % 7)}</div>`;
   },
+  sud() {
+    if (!H.d.sud) return '';
+    const { ishlar, majlislar } = H.d.sud, ochiq = ishlar.filter((s) => s.bosqich !== 'YOPIQ'), hz = new Date().toISOString(), ml = majlislar.filter((m) => sudI(m.ish)).sort((a, b) => a.vaqt.localeCompare(b.vaqt));
+    const kutgan = ml.filter((m) => sudKutgan(m)), yaqin = ml.filter((m) => !m.natija && m.vaqt > hz && sudI(m.ish).bosqich !== 'YOPIQ'), md = ochiq.flatMap((s) => s.muddatlar.filter((d) => d.biz && kunFarq(d.sana) <= 45).map((d) => [s, d])).sort((a, b) => a[1].sana.localeCompare(b[1].sana));
+    const o = H.sudOy || new Date(new Date().getFullYear(), new Date().getMonth(), 1), y = o.getFullYear(), m = o.getMonth(), bosh = (new Date(y, m, 1).getDay() + 6) % 7, soni = new Date(y, m + 1, 0).getDate(), b = kk(new Date());
+    const kunIchi = (k) => ml.filter((x) => kk(x.vaqt) === k).map((x) => `<button class="${sudKutgan(x) ? 'qizil' : x.natija === 'QOLDIRILDI' ? 'kul' : x.natija ? 'yashil' : ''}" data-sv="${x.ish}" title="${esc(vaqt(x.vaqt).slice(11) + ' ' + sudI(x.ish).nom)}">${vaqt(x.vaqt).slice(11)} ${esc(sudI(x.ish).nom)}</button>`).join('')
+      + ochiq.flatMap((s) => s.muddatlar.filter((d) => d.biz && d.sana === k).map((d) => `<button class="sariq" data-sv="${s.id}" title="${esc(`${d.nom}: ${s.nom} (IPK ${d.modda}-modda)`)}">Muddat: ${esc(s.nom)}</button>`)).join('');
+    const mq = (x) => { const s = sudI(x.ish), f = kunFarq(x.vaqt); return `<div class="sq"><button class="vz" data-sv="${s.id}"><strong class="${sudKutgan(x) ? 'qizilm' : f <= 1 ? 'sariqm' : ''}">${sudKutgan(x) ? vaqt(x.vaqt) : (f === 0 ? 'Bugun ' : f === 1 ? 'Ertaga ' : f + ' kundan keyin, ' + kun(x.vaqt) + ' ') + vaqt(x.vaqt).slice(11)}</strong><span>${esc(s.nom)}</span>${[s.sud, x.xona, s.kim].some(Boolean) ? `<span class="kich xira">${esc([s.sud, x.xona, s.kim && 'Boradi: ' + s.kim].filter(Boolean).join(' · '))}</span>` : ''}</button>${x.vaqt <= hz || f === 0 ? `<button class="tug kichik ok" data-mn="${x.id}">Natijani yozish</button>` : ''}</div>`; };
+    return sarl('Sud ishlari', `${ochiq.length} ta ochiq ish, ${yaqin.length} ta belgilangan majlis`, '<div class="tez" style="margin:0"><button class="tug" data-a="kodeks">Sud bosqichlari</button><button class="tug asos" data-a="sud-yangi">Yangi sud ishi</button></div>') + `<div class="panel"><div>
+    <section class="karta blok"><header><h2>${OYLAR[m]} ${y}</h2><span class="tez" style="margin:0 0 0 auto"><button class="tug kichik" data-soy="-1">Oldingi</button><button class="tug kichik" data-soy="0">Bugun</button><button class="tug kichik" data-soy="1">Keyingi</button></span></header><div class="ox"><div class="oy sud-oy">${['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya'].map((x) => `<div class="hk">${x}</div>`).join('')}${'<div class="bosq"></div>'.repeat(bosh)}${[...Array(soni)].map((_, i) => { const k = `${y}-${p2(m + 1)}-${p2(i + 1)}`; return `<div class="${k === b ? 'bugun' : ''}"><span class="kich">${i + 1}</span>${kunIchi(k)}</div>`; }).join('')}${'<div class="bosq"></div>'.repeat((7 - (bosh + soni) % 7) % 7)}</div></div>
+    <p class="kich xira" style="padding:10px 18px"><i class="belgi b"></i>Majlis <i class="belgi sariqf"></i>Bizning protsessual muddat <i class="belgi qizilf"></i>Natijasi yozilmagan</p></section>
+    ${blok('Ishlar', ochiq.length, '', ochiq.map((s) => { const n = yaqin.find((x) => x.ish === s.id), d = s.muddatlar.find((x) => x.biz && kunFarq(x.sana) >= 0); return `<button class="sr" data-sv="${s.id}"><span><strong>${esc(s.nom)}</strong><span class="kich xira">${esc([s.raqam && 'Ish ' + s.raqam, s.sud, TARAF[s.taraf]].filter(Boolean).join(' · '))}</span></span><span><span class="nish iqtisod">${SUD_B[s.bosqich][0]}</span></span><span class="kich">${n ? `<strong>Majlis: ${vaqt(n.vaqt)}</strong>` : '<span class="xira">Majlis belgilanmagan</span>'}${d ? `<br>${esc(d.nom)}: <strong class="${kunFarq(d.sana) <= 7 ? 'qizilm' : ''}">${kun(d.sana)}</strong>` : ''}</span></button>`; }).join('') || '<p class="bosh-q">Hali sud ishi kiritilmagan. "Yangi sud ishi"ni bosing.</p>', '')}
+    ${ishlar.length > ochiq.length ? blok('Yopilgan ishlar', ishlar.length - ochiq.length, '', ishlar.filter((s) => s.bosqich === 'YOPIQ').map((s) => `<button class="sr" data-sv="${s.id}"><span><strong>${esc(s.nom)}</strong><span class="kich xira">${esc(s.sud)}</span></span></button>`).join(''), '') : ''}
+    </div><div>${kutgan.length ? blok('Natijasini yozing', kutgan.length, '', kutgan.map(mq).join(''), '', 'qizil') : ''}${blok('Yaqin majlislar', yaqin.length, '', yaqin.slice(0, 8).map(mq).join('') || '<p class="bosh-q">Belgilangan majlis yo\'q.</p>', '')}
+    ${blok('Bizning muddatlar', md.length, 'Yaqin 45 kun', md.map(([s, d]) => `<div class="sq"><button class="vz" data-sv="${s.id}">${muddatS(d)}<span>${esc(d.nom)}</span><span class="kich xira">${esc(s.nom)} · IPK ${d.modda}-modda</span></button></div>`).join('') || '<p class="bosh-q">Yaqin muddat yo\'q.</p>', '')}</div></div>`;
+  },
   hisobot() {
     const v7 = H.d.vazifalar, son = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = kk(d); return [k, v7.filter((y) => kk(y.yaratilgan) === k).length, v7.filter((y) => y.topshirilgan && kk(y.topshirilgan) === k).length]; }), eng = Math.max(1, ...son.flatMap((y) => [y[1], y[2]]));
     const x = kuzat();
@@ -298,6 +315,74 @@ function vazifaOyna(id, t) {
   <div class="oy-past">${v.holat === 'JARAYONDA' && meniki && !ozimBajardim(v) ? `<button class="tug ok" data-a="topshir" data-id="${id}">${guruh(v) ? 'Qismim bajarildi' : 'Bajarildi'}</button>` : ''}${ozimBajardim(v) ? `<button class="tug" data-q="qismBekor" data-id="${id}">Qismimni qayta ochish</button>` : ''}${v.holat === 'JARAYONDA' && a && (guruh(v) || !meniki) ? `<button class="tug ${meniki ? '' : 'ok'}" data-a="topshir" data-hamma="1" data-id="${id}">${guruh(v) ? 'Hammasi uchun bajarildi' : 'Bajarildi'}</button>` : ''}${v.holat === 'JARAYONDA' && rahbar() && kutilgan(v).some((x) => x !== men().id) ? `<button class="tug" data-q="eslat" data-id="${id}">Eslatish</button>` : ''}${a ? `${v.holat === 'TEKSHIRUVDA' ? `<button class="tug ok" data-q="tasdiqla" data-id="${id}">Tasdiqlash</button>` : ''}${v.holat !== 'JARAYONDA' ? `<button class="tug" data-a="qaytar" data-id="${id}">Qayta ishlash</button>` : ''}` : ''}${v.tahrir ? `<button class="tug" data-a="tahrir" data-id="${id}">Tahrirlash</button>` : ''}${a ? `${v.holat === 'JARAYONDA' ? `<button class="tug" data-a="sora" data-q2="bekor" data-id="${id}">Bekor qilish</button>` : ''}<button class="tug xavf" data-a="sora" data-q2="vazifaOchir" data-id="${id}">O'chirish</button>` : ''}</div>`, id);
   oyna.dataset.t = t;
   if (avval !== t) $('.oy-tana', oyna).scrollTop = 0;
+}
+
+/* ---------- Sud ishlari ---------- */
+const OYLAR = ['Yanvar', 'Fevral', 'Mart', 'Aprel', 'May', 'Iyun', 'Iyul', 'Avgust', 'Sentabr', 'Oktabr', 'Noyabr', 'Dekabr'];
+const TARAF = { DAVOGAR: "Biz da'vogar tomonda", JAVOBGAR: 'Biz javobgar tomonda', UCHINCHI: 'Biz uchinchi shaxs tomonda' };
+const SUD_TUR = { IPK: 'Iqtisodiy, umumiy tartib', SODDA: 'Iqtisodiy, soddalashtirilgan tartib', BOSHQA: "Boshqa (fuqarolik, jinoiy, ma'muriy)" };
+// Nomi, IPK moddalari, qoidasi, shu bosqich sanalari. Manba: lex.uz/docs/-3523891, 25.12.2026 holatiga.
+const SUD_B = {
+  ARIZA: ["Da'vo arizasi", '149-155', "Sud ariza tushganidan 5 kun ichida uni qabul qiladi, rad etadi yoki qaytaradi (152).", [['ariza', 'Ariza sudga berilgan sana']]],
+  TAYYORLASH: ['Muhokamaga tayyorlash', '162-163, 165', "Sudya ajrimda majlis vaqti va joyini ko'rsatadi (162). Birinchi majlis shu ajrimdan keyin 20 kun ichida o'tadi (165).", [['tayyor', 'Tayyorlash (yoki qabul qilish) ajrimi sanasi']]],
+  MUHOKAMA: ['Sud muhokamasi', '164-171', "Muhokama 1 oyda tugaydi, sud raisi yana 1 oygacha uzaytirishi mumkin (164). Sud ko'pi bilan 10 kunga va 3 martagacha qoldiriladi (171).", []],
+  QAROR: ['Hal qiluv qarori', '176-194', "To'liq matn 5 kunda tuziladi (186). Shikoyat bo'lmasa, qaror 1 oydan keyin (192), soddalashtirilgan tartibda 10 kundan keyin (203-5) qonuniy kuchga kiradi.", [['qaror', 'Qaror qabul qilingan sana'], ['kuch', 'Qonuniy kuchga kirgan sana (aniq bilsangiz)']]],
+  APELLYATSIYA: ['Apellyatsiya', '259-281', "Shikoyat qaror qabul qilinganidan 1 oy ichida, soddalashtirilgan tartibda 10 kun ichida beriladi (262). Yozma fikr 20 kun ichida yuboriladi (270), ish 1 oyda ko'riladi (277).", [['apel', 'Shikoyat qabul qilingan ajrim sanasi'], ['apelq', 'Apellyatsiya qarori sanasi']]],
+  KASSATSIYA: ['Kassatsiya', '282-306', "Faqat apellyatsiyada ko'rilmagan qaror ustidan beriladi (282), qonuniy kuchga kirganidan 6 oy ichida (285). Yozma fikr 20 kunda (293), ish 1 oyda ko'riladi (300).", [['kass', 'Shikoyat qabul qilingan ajrim sanasi'], ['kassq', 'Kassatsiya qarori sanasi']]],
+  TAFTISH: ['Taftish', '307-324-12', "Apellyatsiya yoki kassatsiyada ko'rilgan ish bo'yicha (307), qaror qonuniy kuchga kirganidan 1 yil ichida beriladi (310). Yozma fikr 20 kunda (322), ish 1 oyda ko'riladi (324-3).", [['taft', 'Shikoyat qabul qilingan ajrim sanasi'], ['taftq', 'Taftish qarori sanasi']]],
+  IJRO: ['Ijro', '334-347', "Ijro varaqasi qonuniy kuchga kirganidan keyin 5 kunda beriladi (336). Uni 3 yil ichida ijroga taqdim etish mumkin (338).", [['ijro', 'Ijroga qaratilgan sana']]],
+  YOPIQ: ['Yopilgan', '', '', []],
+};
+// Keyinga qoldirish asoslari, 171-modda.
+const SUD_SABAB = ["Kelishuv uchun taraf iltimosnomasi", 'Ishtirokchi uzrli sabab bilan kela olmadi', 'Vakil uzrli sabab bilan kela olmadi', "Ishtirokchi kelmadi, usiz ko'rib bo'lmaydi", "Qo'shimcha dalil taqdim etish yoki talab qilish", "Videokonferensaloqa o'rnatilmadi", "Xabardor qilinganiga dalil yo'q", 'Javobgarni almashtirish', 'Huquqiy vorisni kiritish', 'Ikkinchi javobgar yoki uchinchi tarafni jalb etish', 'Boshqa sabab'];
+const NATIJA = { QOLDIRILDI: 'Keyinga qoldirildi', QAROR: 'Sud qarori chiqdi', KUTILMOQDA: "Majlis o'tdi, keyingi sana hali yo'q" };
+const sudI = (id) => H.d?.sud?.ishlar.find((s) => s.id === id);
+const sudKutgan = (m) => !m.natija && m.vaqt < new Date().toISOString() && sudI(m.ish)?.bosqich !== 'YOPIQ';
+const sudDiqqat = () => (H.d.sud ? H.d.sud.majlislar.filter(sudKutgan).length : 0);
+const muddatS = (d) => { const f = kunFarq(d.sana), h = new Date(d.sana).getDay(); return `<strong class="${f < 0 ? 'qizilm' : f <= 7 ? 'sariqm' : ''}">${kun(d.sana)}, ${f < 0 ? `${-f} kun o'tdi` : f === 0 ? 'bugun tugaydi' : f + ' kun qoldi'}</strong>${h % 6 ? '' : '<span class="kich xira">Dam olish kuni: keyingi ish kuniga o\'tadi (120-modda)</span>'}`; };
+const forma = (fid, id, bosh, ichi, tug) => och(`<form id="${fid}" data-id="${id}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">${bosh}</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana">${ichi}<p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">${tug}</button></div></form>`);
+function sudForma(s) {
+  const t = (id, n, k, a = '') => `<label>${n}<input id="${id}" value="${esc(s?.[k])}" maxlength="300" ${a}></label>`;
+  forma('f-sud', s?.id || '', s ? 'Sud ishini tahrirlash' : 'Yangi sud ishi', `${t('su-nom', 'Ish nomi', 'nom', 'required placeholder="Masalan: ABC MCHJ, qarz undirish"')}
+  <div class="jam">${t('su-raqam', 'Ish raqami', 'raqam')}${t('su-sud', 'Sud', 'sud', 'placeholder="Toshkent tumanlararo iqtisodiy sudi"')}${t('su-dav', "Da'vogar", 'davogar')}${t('su-jav', 'Javobgar', 'javobgar')}
+  <label>Biz kim tomondamiz<select id="su-taraf">${opt(Object.entries(TARAF), s?.taraf || 'DAVOGAR')}</select></label><label>Ish turi<select id="su-tur">${opt(Object.entries(SUD_TUR), s?.tur || 'IPK')}</select></label>${t('su-sudya', 'Sudya', 'sudya')}
+  <label>Sudga kim boradi<input id="su-kim" list="su-kl" maxlength="120" value="${esc(s?.kim)}"><datalist id="su-kl">${H.d.xodimlar.filter((x) => x.faol === 'ha').map((x) => `<option value="${esc(ism(x.id))}">`).join('')}</datalist></label>
+  ${s ? '' : '<label>Eng yaqin majlis (belgilangan bo\'lsa)<input type="datetime-local" id="su-vaqt"></label><label>Xona, zal<input id="su-xona" maxlength="120"></label>'}</div>
+  <label>Izoh<textarea id="su-izoh">${esc(s?.izoh)}</textarea></label><p class="kich xira">"Boshqa" turini tanlasangiz, majlislar va eslatmalar ishlaydi, lekin kodeks muddatlari hisoblanmaydi: ular faqat Iqtisodiy protsessual kodeks bo'yicha kiritilgan.</p>`, s ? 'Saqlash' : 'Kiritish');
+}
+const majlisForma = (ish, m) => forma('f-majlis', m?.id || '', m ? "Majlis vaqtini o'zgartirish" : "Majlis qo'shish", `<input type="hidden" id="mj-ish" value="${ish}"><p style="margin-bottom:14px"><strong>${esc(sudI(ish).nom)}</strong></p><label>Sana va vaqt<input type="datetime-local" id="mj-vaqt" required value="${m ? maydon(m.vaqt) : ''}"></label><label>Xona, zal<input id="mj-xona" maxlength="120" value="${esc(m?.xona)}"></label>`, 'Saqlash');
+function natijaForma(id) {
+  const m = H.d.sud.majlislar.find((x) => x.id === id), s = sudI(m.ish), kel = kk(m.vaqt) > kk(new Date());
+  forma('f-natija', id, 'Sudda nima bo\'ldi?', `<p style="margin-bottom:14px"><strong>${esc(s.nom)}</strong><br><span class="xira">Majlis: ${vaqt(m.vaqt)}</span></p>
+  <fieldset><legend>Natija</legend><div class="tanla bir">${Object.entries(NATIJA).filter(([k]) => !kel || k === 'QOLDIRILDI').map(([k, n]) => `<label><input type="radio" name="natija" value="${k}" ${k === 'QOLDIRILDI' ? 'checked' : ''}>${n}</label>`).join('')}</div></fieldset>
+  <div id="nt-q"><label>Qaysi kunga qoldirildi<input type="datetime-local" id="nt-keyin"></label><p class="eslat" id="nt-ogoh" hidden></p><label>Sababi<select id="nt-sabab">${opt([['', 'Tanlang'], ...SUD_SABAB.map((x) => [x, x])], '')}</select></label></div>
+  <label>Izoh: nima muhokama qilindi, nima tayyorlash kerak<textarea id="nt-izoh"></textarea></label>`, 'Saqlash');
+}
+// Kodeksdagi cheklovlar: saqlashga to'sqinlik qilmaydi, faqat ogohlantiradi.
+function natijaTekshir() {
+  const f = $('#f-natija'); if (!f) return;
+  const q = $('[name=natija]:checked', f).value === 'QOLDIRILDI', m = H.d.sud.majlislar.find((x) => x.id === f.dataset.id), s = sudI(m.ish), e = $('#nt-keyin').value, o = [];
+  $('#nt-q').hidden = !q; $('#nt-keyin').required = q;
+  if (q && s.tur === 'IPK' && m.instansiya === 'BIRINCHI') {
+    const n = e ? Math.round((kunBoshi(e) - kunBoshi(m.vaqt)) / 864e5) : 0, t = s.muddatlar.find((d) => d.kod === 'MUHOKAMA');
+    if (n > 10) o.push(`Sud ${n} kunga qoldirilyapti. IPK 171-moddasida ko'pi bilan 10 kun belgilangan.`);
+    if (s.qoldirish >= 3) o.push(`Bu ${s.qoldirish + 1}-qoldirish. IPK 171-moddasi bo'yicha 3 martadan oshmasligi kerak.`);
+    if (e && t && kk(e) > t.sana) o.push(`Muhokama muddati ${kun(t.sana)} da tugaydi (164-modda), uzaytirilganini tekshiring.`);
+  }
+  $('#nt-ogoh').hidden = !o.length; $('#nt-ogoh').innerHTML = o.map(esc).join('<br>');
+}
+const sanaForma = (id, k) => { const n = Object.values(SUD_B).flatMap((b) => b[3]).find((x) => x[0] === k)[1]; forma('f-sana', id, n, `<input type="hidden" id="ss-m" value="${k}"><p style="margin-bottom:14px"><strong>${esc(sudI(id).nom)}</strong></p><label>Sana<input type="date" id="ss-sana" max="${kk(new Date())}" value="${sudI(id)[k] || kk(new Date())}"></label><p class="kich xira">Bosqich va protsessual muddatlar shu sanadan qayta hisoblanadi. Yanglish kiritilgan bo'lsa, sanani bo'shatib saqlang.</p>`, 'Saqlash'); };
+const sudMnb = '<p class="kich xira" style="margin-top:14px">Muddatlar <a href="https://lex.uz/docs/-3523891" target="_blank" rel="noopener noreferrer">Iqtisodiy protsessual kodeks</a>ning 25.12.2026 dagi tahriri bo\'yicha hisoblangan. Kodeks o\'zgarsa yoki muhim muddat bo\'lsa, sud hujjatidagi sana bilan solishtiring.</p>';
+const kodeksOyna = () => och(`<div class="oy-bosh"><h1 class="bosh">Iqtisodiy sud bosqichlari</h1>${yop}</div><div class="oy-tana"><ol class="bq">${Object.entries(SUD_B).filter(([k]) => k !== 'YOPIQ').map(([, b]) => `<li><strong>${b[0]}</strong> <span class="kich xira">IPK ${b[1]}-moddalar</span><p>${b[2]}</p></li>`).join('')}</ol>${sudMnb}</div>`);
+function sudOyna(id) {
+  const s = sudI(id), ml = H.d.sud.majlislar.filter((m) => m.ish === id).sort((a, b) => b.vaqt.localeCompare(a.vaqt)), kal = Object.keys(SUD_B).filter((k) => k !== 'YOPIQ'), ipk = s.tur !== 'BOSHQA', hz = kal.indexOf(s.bosqich);
+  const u = [['Ish raqami', s.raqam], ['Sud', s.sud], ['Sudya', s.sudya], ["Da'vogar", s.davogar], ['Javobgar', s.javobgar], ['Sudga boradi', s.kim]].filter((x) => x[1]);
+  och(`<div class="oy-bosh"><div><span class="nish iqtisod">${SUD_B[s.bosqich][0]}</span> <span class="kich xira">${SUD_TUR[s.tur]} · ${TARAF[s.taraf]}</span><h1 class="bosh">${esc(s.nom)}</h1></div>${yop}</div><div class="oy-tana">
+  ${s.izoh ? `<p class="uzun" style="margin-bottom:16px">${esc(s.izoh)}</p>` : ''}${u.length ? `<dl class="sud-m">${u.map(([a, b]) => `<div><dt>${a}</dt><dd>${esc(b)}</dd></div>`).join('')}</dl>` : ''}
+  <section><h2>Majlislar${s.qoldirish ? ` <span class="kich ${ipk && s.qoldirish >= 3 ? 'qizilm' : 'xira'}">${s.qoldirish} marta qoldirilgan${ipk && s.instansiya === 'BIRINCHI' ? " (ko'pi bilan 3, IPK 171)" : ''}</span>` : ''}</h2>${ml.map((m) => `<div class="mj ${sudKutgan(m) ? 'kut-m' : ''}"><div><strong>${vaqt(m.vaqt)}</strong>${m.xona ? ` <span class="kich xira">${esc(m.xona)}</span>` : ''}<div class="kich">${m.natija ? `${NATIJA[m.natija]}${m.keyingi ? `: ${vaqt(m.keyingi)}` : ''}${m.sabab ? `. ${esc(m.sabab)}` : ''}` : sudKutgan(m) ? '<b class="qizilm">Natijasi yozilmagan</b>' : `<b class="sariqm">${kunFarq(m.vaqt) ? kunFarq(m.vaqt) + ' kun qoldi' : 'Bugun'}</b>`}</div>${m.izoh ? `<div class="kich uzun">${esc(m.izoh)}</div>` : ''}</div><span class="qa">${m.natija ? '' : `<button class="tug kichik ${kk(m.vaqt) <= kk(new Date()) ? 'ok' : ''}" data-mn="${m.id}">${kk(m.vaqt) <= kk(new Date()) ? 'Natijani yozish' : 'Qoldirildi'}</button><button class="tug kichik" data-mt2="${m.id}">Vaqtini o'zgartirish</button>`}<button class="tug kichik xavf-m" data-mo="${m.id}">O'chirish</button></span></div>`).join('') || '<p class="xira">Majlis kiritilmagan.</p>'}<button class="tug" style="margin-top:12px" data-mq="${id}">Majlis qo'shish</button></section>
+  ${s.muddatlar.length ? `<section><h2>Protsessual muddatlar</h2>${s.muddatlar.map((d) => `<div class="mj"><div>${d.biz ? muddatS(d) : `<strong>${kun(d.sana)}</strong>`}<div>${esc(d.nom)}</div><div class="kich xira">IPK ${d.modda}-modda${d.biz ? ', eslatma yuboriladi' : ''}</div></div></div>`).join('')}</section>` : ''}
+  <section><h2>Bosqichlar</h2><ol class="bq">${kal.map((k, i) => `<li class="${s.bosqich === k ? 'hozir' : i < hz ? 'otgan' : ''}"><strong>${SUD_B[k][0]}</strong>${ipk ? ` <span class="kich xira">IPK ${SUD_B[k][1]}-moddalar</span>` : ''}${ipk ? `<p>${SUD_B[k][2]}</p>` : ''}${SUD_B[k][3].map(([f, n]) => `<button class="tug kichik" data-ss="${f}" data-id="${id}">${n}: ${s[f] ? `<b>${kun(s[f])}</b>` : 'kiritish'}</button>`).join('')}</li>`).join('')}</ol>${ipk ? sudMnb : ''}</section></div>
+  <div class="oy-past"><button class="tug" data-a="sud-tahrir" data-id="${id}">Tahrirlash</button><button class="tug" data-a="sud-holat" data-id="${id}">${s.bosqich === 'YOPIQ' ? 'Qayta ochish' : 'Ishni yopish'}</button>${men().admin || s.yaratgan === men().id ? `<button class="tug xavf-m" data-so="${id}">O'chirish</button>` : ''}</div>`, id);
 }
 
 /* ---------- Muhokama ---------- */
@@ -421,6 +506,7 @@ const AMAL = {
   qayta: () => location.reload(), 'boshqa-email': () => kirishChiz(false), menyu: () => $('aside').classList.toggle('ochiq'), yop: () => oyna.close(),
   yangi: (t) => vazifaForma(null, t.dataset.kimga), 'xodim-yangi': () => xodimForma(), 'xodim-och': (t) => xodimOchirForma(odam(t.dataset.id)), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
   'chat-yubor': chatYubor,
+  kodeks: kodeksOyna, 'sud-yangi': () => sudForma(), 'sud-tahrir': (t) => sudForma(sudI(t.dataset.id)), 'sud-holat': (t) => amal(t, 'sudHolat', { id: t.dataset.id, holat: sudI(t.dataset.id).bosqich === 'YOPIQ' ? 'OCHIQ' : 'YOPIQ' }, 'Saqlandi.'),
   tozala: () => { H.xodim = H.muhim = H.yon = H.qidir = ''; chiz(); },
   oqildi: async (t) => { if (await amal(t, 'oqildi', {})) xabarlarOyna(); },
   chiqish: async (t) => { t.disabled = true; try { await OBUNA?.unsubscribe(); } catch {} OBUNA = null; try { await sorov('chiqish'); } catch {} navigator.clearAppBadge?.().catch(() => {}); kirishga(); },
@@ -455,10 +541,17 @@ document.addEventListener('click', async (e) => {
   if (d.tab) { H.tab = d.tab; H.tanla.clear(); if (H.kor === 'kanban') H.kor = 'royxat'; return chiz(); }
   if (d.kor) { H.kor = d.kor; try { localStorage.kor = d.kor; } catch {} return chiz(); }
   if (d.kun) { $('#m-muddat').value = maydon(kunKeyin(Number(d.kun))); return; }
+  if (d.soy !== undefined) { const o = H.sudOy || new Date(); H.sudOy = d.soy === '0' ? null : new Date(o.getFullYear(), o.getMonth() + Number(d.soy), 1); return chiz(); }
+  if (d.sv) return sudOyna(d.sv);
+  if (d.mn) { natijaForma(d.mn); return natijaTekshir(); }
+  if (d.mq) return majlisForma(d.mq);
+  if (d.mt2) { const m = H.d.sud.majlislar.find((x) => x.id === d.mt2); return majlisForma(m.ish, m); }
+  if (d.ss) return sanaForma(d.id, d.ss);
+  if (d.mo || d.so) { if (!d.aniq) { d.aniq = '1'; t.textContent = "Aniq o'chirilsinmi?"; return; } return amal(t, d.mo ? 'majlisOchir' : 'sudOchir', { id: d.mo || d.so }, "O'chirildi."); }
   if (d.oy !== undefined) { const o = H.oy || new Date(); H.oy = d.oy === '0' ? null : new Date(o.getFullYear(), o.getMonth() + Number(d.oy), 1); return chiz(); }
   if (d.x) return xodimForma(odam(d.x));
   if (d.v) return vazifaOyna(d.v);
-  if (d.b) { const b = H.d.xabarlar.find((x) => x.id === d.b); if (d.bv && vz(d.bv)) vazifaOyna(d.bv, CHAT_TUR.includes(b?.tur) ? 'muhokama' : 'vazifa'); if (b && !b.oqilgan) { const r = await amal(null, 'oqildi', { ids: [d.b] }); if (r && !d.bv) xabarlarOyna(); } return; }
+  if (d.b) { const b = H.d.xabarlar.find((x) => x.id === d.b); if (d.bv && sudI(d.bv)) { yurit('sud'); sudOyna(d.bv); } else if (d.bv && vz(d.bv)) vazifaOyna(d.bv, CHAT_TUR.includes(b?.tur) ? 'muhokama' : 'vazifa'); if (b && !b.oqilgan) { const r = await amal(null, 'oqildi', { ids: [d.b] }); if (r && !d.bv) xabarlarOyna(); } return; }
   if (d.q) { if (d.yop) oyna.dataset.v = ''; if (await amal(t, d.q, { id: d.id }, GAP[d.q]) && d.yop) oyna.close(); return; }
   if (d.mt) return vazifaOyna(d.id, d.mt);
   if (d.jv !== undefined) { H.javob = d.jv; javobChiz(); return $('#izoh').focus(); }
@@ -487,6 +580,10 @@ document.addEventListener('submit', async (e) => {
   } else if (f.id === 'f-xodim') await amal(t, 'xodimSaqla', { id, ism: q('x-ism'), familiya: q('x-fam'), email: q('x-email'), telefon: q('x-tel'), lavozim: q('x-lav'), rol: q('x-rol'), yonalish: q('x-yon'), rahbar: q('x-rah'), faol: $('#x-faol') ? $('#x-faol').checked : true }, 'Saqlandi.', yopil);
   else if (f.id === 'f-xodim-och') await amal(t, 'xodimOchir', { id, kimga: $('#xo-kimga')?.value || '' }, "Xodim o'chirildi.", yopil);
   else if (f.id === 'f-topshir') { const hm = f.dataset.hamma, oxirgi = hm || kutilgan(vz(id)).every((y) => y === men().id); await amal(t, 'topshir', { id, izoh: q('tp-izoh'), hamma: !!hm }, oxirgi ? 'Vazifa topshirildi, rahbarga xabar ketdi.' : 'Qismingiz belgilandi.', yopil); }
+  else if (f.id === 'f-sud') { const v = $('#su-vaqt')?.value; const y = await amal(t, 'sudSaqla', { id, nom: q('su-nom'), raqam: q('su-raqam'), sud: q('su-sud'), sudya: q('su-sudya'), davogar: q('su-dav'), javobgar: q('su-jav'), taraf: q('su-taraf'), tur: q('su-tur'), kim: q('su-kim'), izoh: q('su-izoh'), vaqt: v ? new Date(v).toISOString() : '', xona: $('#su-xona')?.value }, 'Saqlandi.'); if (y) sudOyna(y.id); }
+  else if (f.id === 'f-majlis') { const s = q('mj-ish'); if (await amal(t, 'majlisSaqla', { id, ish: s, vaqt: new Date(q('mj-vaqt')).toISOString(), xona: q('mj-xona') }, 'Majlis saqlandi, eslatma o\'zi keladi.')) sudOyna(s); }
+  else if (f.id === 'f-natija') { const s = H.d.sud.majlislar.find((m) => m.id === id).ish, n = $('[name=natija]:checked', f).value; if (await amal(t, 'majlisNatija', { id, natija: n, keyingi: n === 'QOLDIRILDI' ? new Date(q('nt-keyin')).toISOString() : '', sabab: n === 'QOLDIRILDI' ? q('nt-sabab') : '', izoh: q('nt-izoh') }, n === 'QOLDIRILDI' ? 'Yangi sana kalendarga yozildi.' : 'Natija yozildi.')) sudOyna(s); }
+  else if (f.id === 'f-sana') { if (await amal(t, 'sudSana', { id, maydon: q('ss-m'), sana: q('ss-sana') }, 'Bosqich yangilandi.')) sudOyna(id); }
   else if (f.id === 'f-muddat') await amal(t, 'muddat', { id, muddat: new Date(q('m-muddat')).toISOString() }, "Muddat o'zgardi, xodimga xabar ketdi.", yopil);
   else if (f.id === 'f-qaytar') await amal(t, 'qaytar', { id, sabab: q('q-sabab'), kimlar: f.querySelector('[name=qkim]') ? [...f.querySelectorAll('[name=qkim]:checked')].map((c) => c.value) : undefined }, 'Vazifa xodimga qaytarildi.', yopil);
 });
@@ -494,6 +591,7 @@ document.addEventListener('input', (e) => {
   const t = e.target;
   if (t.id === 'qidir') { H.qidir = t.value; H.tab = 'HAMMASI'; if (H.sahifa !== 'vazifalar') H.sahifa = 'vazifalar'; chiz(); }
   if (t.id === 'jar') $('#jf').textContent = t.value;
+  if (t.closest('#f-natija')) natijaTekshir();
   if (t.id === 'izoh') { H.qor[oyna.dataset.v] = t.value; H.jonli = Date.now(); }
 });
 // Kompyuterda Enter yuboradi, Shift + Enter yangi qator ochadi. Telefonda Enter yangi qator.
@@ -512,7 +610,8 @@ document.addEventListener('change', async (e) => {
     t.disabled = true; await amal(null, 'faylYukla', { id: t.dataset.id, nom: f.name, turi: f.type, b64: b }, 'Fayl biriktirildi.'); t.disabled = false; t.value = '';
   }
 });
-const hashdan = () => { const m = /^#([vm])-(V\d+)$/.exec(location.hash); if (m && H.d) { history.replaceState(null, '', location.pathname); vazifaOyna(m[2], m[1] === 'm' ? 'muhokama' : 'vazifa'); } };
+const ochId = (id, m) => { if (id[0] !== 'S') return vazifaOyna(id, m ? 'muhokama' : 'vazifa'); if (sudI(id)) { yurit('sud'); sudOyna(id); } };
+const hashdan = () => { const m = /^#([vms])-([VS]\d+)$/.exec(location.hash); if (m && H.d) { history.replaceState(null, '', location.pathname); ochId(m[2], m[1] === 'm'); } };
 addEventListener('hashchange', hashdan);
 document.addEventListener('visibilitychange', tekshir);
 setInterval(tekshir, 45000);
@@ -531,7 +630,7 @@ setInterval(() => { if (chatda() && Date.now() - (H.jonli || 0) < 300000) tekshi
     royxat.catch(() => {});
     const tekshirV = () => { if (!document.hidden && Date.now() - tek > 300000) { tek = Date.now(); royxat.then((r) => r.update()).catch(() => {}); } };
     document.addEventListener('visibilitychange', tekshirV); setInterval(tekshirV, 600000);
-    navigator.serviceWorker.addEventListener('message', async (e) => { await tekshir(); if (e.data?.och && H.d) vazifaOyna(e.data.och, e.data.m ? 'muhokama' : 'vazifa'); });
+    navigator.serviceWorker.addEventListener('message', async (e) => { await tekshir(); if (e.data?.och && H.d) ochId(e.data.och, e.data.m); });
     try { OBUNA = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription() || null; } catch {}
   }
   if (!await ombor.ol('token')) return kirishChiz(false);

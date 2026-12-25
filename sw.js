@@ -1,6 +1,6 @@
 'use strict';
 importScripts('ombor.js');
-const KESH = 'jamoa-v9';
+const KESH = 'jamoa-v10';
 const FAYL = ['./', 'index.html', 'style.css', 'ombor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL.map((f) => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
@@ -35,9 +35,9 @@ self.addEventListener('push', (e) => e.waitUntil((async () => {
 })()));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const v = e.notification.data?.vazifa || '', m = e.notification.data?.tur === 'izoh';
+  const v = e.notification.data?.vazifa || '', m = e.notification.data?.tur === 'izoh', sd = e.notification.data?.tur === 'sud';
   e.waitUntil((async () => {
     for (const c of await clients.matchAll({ type: 'window' })) { await c.focus(); c.postMessage({ och: v, m }); return; }
-    await clients.openWindow('./' + (v ? (m ? '#m-' : '#v-') + v : ''));
+    await clients.openWindow('./' + (v ? (m ? '#m-' : sd ? '#s-' : '#v-') + v : ''));
   })());
 });

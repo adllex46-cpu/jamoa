@@ -11,8 +11,10 @@ const JADVAL = {
   Fayllar: ['id', 'vazifa', 'yuklagan', 'nom', 'hajm', 'turi', 'drive_id', 'yaratilgan'],
   Bildirishnomalar: ['id', 'kimga', 'vazifa', 'tur', 'sarlavha', 'matn', 'yaratilgan', 'oqilgan'],
   Tarix: ['id', 'kim', 'vazifa', 'amal', 'tafsilot', 'yaratilgan'],
+  Sudlar: ['id', 'nom', 'raqam', 'sud', 'sudya', 'davogar', 'javobgar', 'taraf', 'tur', 'kim', 'izoh', 'holat', 'ariza', 'tayyor', 'qaror', 'kuch', 'apel', 'apelq', 'kass', 'kassq', 'taft', 'taftq', 'ijro', 'yaratgan', 'yaratilgan', 'eslatma'],
+  Majlislar: ['id', 'ish', 'vaqt', 'xona', 'izoh', 'instansiya', 'natija', 'sabab', 'keyingi', 'yozgan', 'yaratgan', 'yaratilgan', 'eslatma'],
 };
-const BELGI = { Xodimlar: 'X', Vazifalar: 'V', Izohlar: 'I', Fayllar: 'F', Bildirishnomalar: 'B', Tarix: 'T' };
+const BELGI = { Xodimlar: 'X', Vazifalar: 'V', Izohlar: 'I', Fayllar: 'F', Bildirishnomalar: 'B', Tarix: 'T', Sudlar: 'S', Majlislar: 'M' };
 const SESSIYA_KUN = 90;
 const FAYL_MB = 10;
 const SAYT = 'https://adllex46-cpu.github.io/jamoa/';
@@ -282,6 +284,7 @@ const OQISH = {
       izohlar: oqi_('Izohlar').filter((i) => bor[i.vazifa]).map(toza_),
       fayllar: oqi_('Fayllar').filter((i) => bor[i.vazifa]).map(toza_),
       xabarlar: oxiri('Bildirishnomalar', (x) => x.kimga === men.id, 100),
+      sud: sudchi_(men) ? sudlar_() : null,
       tarix: men.admin ? oxiri('Tarix', () => true, 300) : men.jamoa.length ? oxiri('Tarix', (x) => bor[x.vazifa], 300) : [],
     };
   },
@@ -538,6 +541,84 @@ const YOZISH = {
     kesh_().remove('XODIMLAR');
     tarix_(men, null, "Xodim o'chirildi", ism_(x));
   },
+  sudSaqla: (b, men) => {
+    sudmi_(men);
+    const s = b.id ? sudIsh_(b.id) : null, f = { nom: kes_(b.nom, 300), raqam: kes_(b.raqam, 80), sud: kes_(b.sud, 200), sudya: kes_(b.sudya, 120), davogar: kes_(b.davogar, 300), javobgar: kes_(b.javobgar, 300),
+      taraf: ['DAVOGAR', 'JAVOBGAR', 'UCHINCHI'].indexOf(b.taraf) >= 0 ? b.taraf : 'DAVOGAR', tur: ['IPK', 'SODDA', 'BOSHQA'].indexOf(b.tur) >= 0 ? b.tur : 'IPK', kim: kes_(b.kim, 120), izoh: kes_(b.izoh, 4000) };
+    if (!f.nom) throw new Xato('Ish nomini yozing.');
+    if (s) { yangila_('Sudlar', s, f); tarix_(men, s, 'Sud ishi tahrirlandi'); return { id: s.id }; }
+    const vaqt = sana_(b.vaqt), y = qosh_('Sudlar', Object.assign(f, { holat: 'OCHIQ', yaratgan: men.id, yaratilgan: hozir_() }));
+    tarix_(men, y, 'Sud ishi kiritildi');
+    if (vaqt) majlisQosh_(men, y, vaqt, b.xona);
+    bildir_(sudchilar_(), men, y, 'sud', 'Yangi sud ishi', y.nom + (vaqt ? '. Majlis: ' + sanaM_(vaqt) : ''));
+    return { id: y.id };
+  },
+  sudSana: (b, men) => {
+    sudmi_(men);
+    const s = sudIsh_(b.id), m = String(b.maydon), k = String(b.sana || ''), nom = SUD_SANA[m];
+    if (!Object.prototype.hasOwnProperty.call(SUD_SANA, m)) throw new Xato("Noma'lum bosqich.");
+    if (k && (!/^\d{4}-\d\d-\d\d$/.test(k) || isNaN(Date.parse(k)))) throw new Xato("Sana noto'g'ri.");
+    if (k > kunga_(hozir_())) throw new Xato('Bu sana hali kelmagan. Bosqich amalda boshlangan sanani yozing.');
+    const oldin = { tayyor: 'ariza', qaror: 'tayyor', kuch: 'qaror', apel: 'qaror', apelq: 'apel', kass: 'qaror', kassq: 'kass', taft: 'qaror', taftq: 'taft', ijro: 'qaror' }[m];
+    if (k && oldin && s[oldin] && k < s[oldin]) throw new Xato(nom + ' sanasi "' + SUD_SANA[oldin] + '" sanasidan oldin bo\'lishi mumkin emas.');
+    yangila_('Sudlar', s, { [m]: k });
+    tarix_(men, s, 'Sud bosqichi yangilandi', s.nom + ': ' + nom + ' ' + (k ? kunM_(k) : "o'chirildi"));
+    if (k) bildir_(sudchilar_(), men, s, 'sud', nom, s.nom + '. Sana: ' + kunM_(k));
+  },
+  sudHolat: (b, men) => {
+    sudmi_(men);
+    const s = sudIsh_(b.id), y = b.holat === 'YOPIQ' ? 'YOPIQ' : 'OCHIQ';
+    yangila_('Sudlar', s, { holat: y });
+    tarix_(men, s, y === 'YOPIQ' ? 'Sud ishi yopildi' : 'Sud ishi qayta ochildi');
+  },
+  sudOchir: (b, men) => {
+    sudmi_(men);
+    const s = sudIsh_(b.id);
+    if (!men.admin && s.yaratgan !== men.id) throw new Xato("Sud ishini uni kiritgan odam yoki bosh rahbar o'chiradi.");
+    ochir_('Majlislar', (x) => x.ish === s.id);
+    ochir_('Bildirishnomalar', (x) => x.vazifa === s.id);
+    ochir_('Sudlar', (x) => x.id === s.id);
+    tarix_(men, null, "Sud ishi o'chirildi", s.nom);
+  },
+  majlisSaqla: (b, men) => {
+    sudmi_(men);
+    const m = b.id ? majlis_(b.id) : null, s = sudIsh_(m ? m.ish : b.ish), vaqt = sana_(b.vaqt);
+    if (!vaqt) throw new Xato('Majlis sanasi va vaqtini yozing.');
+    if (m && m.natija) throw new Xato('Natijasi yozilgan majlisni o\'zgartirib bo\'lmaydi.');
+    if (m) yangila_('Majlislar', m, { vaqt: vaqt, xona: kes_(b.xona, 120), eslatma: majlisBelgi_(vaqt) }); else majlisQosh_(men, s, vaqt, b.xona);
+    tarix_(men, s, m ? "Majlis vaqti o'zgartirildi" : 'Majlis belgilandi', s.nom + ': ' + sanaM_(vaqt));
+    bildir_(sudchilar_(), men, s, 'sud', m ? "Sud majlisi vaqti o'zgardi" : 'Sud majlisi belgilandi', majlisMatn_(s, { vaqt: vaqt, xona: kes_(b.xona, 120) }));
+  },
+  majlisNatija: (b, men) => {
+    sudmi_(men);
+    const m = majlis_(b.id), s = sudIsh_(m.ish), izoh = kes_(b.izoh, 4000), sabab = kes_(b.sabab, 200), kun = kunga_(m.vaqt);
+    if (m.natija) throw new Xato('Bu majlis natijasi yozilgan.');
+    if (kun > kunga_(hozir_()) && b.natija !== 'QOLDIRILDI') throw new Xato('Majlis hali o\'tmagan.');
+    if (b.natija === 'QOLDIRILDI') {
+      const y = sana_(b.keyingi);
+      if (!y || y <= m.vaqt) throw new Xato('Yangi sana avvalgi majlisdan keyin bo\'lishi kerak.');
+      yangila_('Majlislar', m, { natija: 'QOLDIRILDI', sabab: sabab, keyingi: y, izoh: izoh, yozgan: men.id });
+      majlisQosh_(men, s, y, b.xona || m.xona);
+      tarix_(men, s, 'Sud keyinga qoldirildi', s.nom + ': ' + sanaM_(y));
+      bildir_(sudchilar_(), men, s, 'sud', 'Sud ' + sanaM_(y) + ' ga qoldirildi', s.nom + (sabab ? '. Sababi: ' + sabab : '') + (izoh ? '. ' + izoh : ''));
+    } else if (b.natija === 'QAROR') {
+      const maydon = { BIRINCHI: 'qaror', APEL: 'apelq', KASS: 'kassq', TAFT: 'taftq' }[m.instansiya] || 'qaror';
+      yangila_('Majlislar', m, { natija: 'QAROR', izoh: izoh, yozgan: men.id });
+      yangila_('Sudlar', s, { [maydon]: kun });
+      tarix_(men, s, SUD_SANA[maydon], s.nom);
+      bildir_(sudchilar_(), men, s, 'sud', SUD_SANA[maydon], s.nom + (izoh ? '. ' + izoh : ''));
+    } else if (b.natija === 'KUTILMOQDA') {
+      yangila_('Majlislar', m, { natija: 'KUTILMOQDA', izoh: izoh, yozgan: men.id });
+      tarix_(men, s, 'Majlis natijasi yozildi', s.nom);
+      bildir_(sudchilar_(), men, s, 'sud', "Majlis o'tdi, keyingi sana hali yo'q", s.nom + (izoh ? '. ' + izoh : ''));
+    } else throw new Xato('Natijani tanlang.');
+  },
+  majlisOchir: (b, men) => {
+    sudmi_(men);
+    const m = majlis_(b.id), s = sudIsh_(m.ish);
+    ochir_('Majlislar', (x) => x.id === m.id);
+    tarix_(men, s, "Majlis o'chirildi", s.nom + ': ' + sanaM_(m.vaqt));
+  },
   oqildi: (b, men) => {
     const ids = Array.isArray(b.ids) ? b.ids : null, t = hozir_();
     oqi_('Bildirishnomalar').filter((x) => x.kimga === men.id && !x.oqilgan && (!ids || ids.indexOf(x.id) >= 0))
@@ -599,6 +680,123 @@ function xabarTarqat_() {
   });
 }
 
+/* ---------- Sud ishlari ----------
+   Muddatlar: O'zbekiston Respublikasi Iqtisodiy protsessual kodeksi (IPK), lex.uz/docs/-3523891, 25.12.2026 holatiga tekshirilgan.
+   Kun va oylar voqea kunining ertasidan sanaladi (119-modda). Oxirgi kun dam olish kuniga tushsa, keyingi ish kuniga o'tadi (120-modda):
+   panel ehtiyot uchun surilmagan, ya'ni eng erta sanani ko'rsatadi. */
+const SUD_SANA = { ariza: 'Ariza sudga berildi', tayyor: 'Ish muhokamaga tayyorlash bosqichida', qaror: 'Hal qiluv qarori qabul qilindi', kuch: 'Qaror qonuniy kuchga kirdi', apel: 'Apellyatsiya shikoyati qabul qilindi', apelq: 'Apellyatsiya sudi qarori chiqdi',
+  kass: 'Kassatsiya shikoyati qabul qilindi', kassq: 'Kassatsiya sudi qarori chiqdi', taft: 'Taftish shikoyati qabul qilindi', taftq: 'Taftish sudi qarori chiqdi', ijro: 'Ish ijroga qaratildi' };
+const sudchi_ = (men) => men.admin || (men.yonalish === 'IQTISOD' && men.jamoa.length > 0);
+const sudmi_ = (men) => { if (!sudchi_(men)) throw new Xato("Sud ishlari bo'limi faqat bosh rahbar va iqtisodiy yo'nalish rahbari uchun."); };
+const sudchilar_ = () => oqi_('Xodimlar').filter((x) => x.faol === 'ha' && sudchi_({ admin: x.rol === 'ADMIN', yonalish: x.yonalish, jamoa: jamoa_(x.id) })).map((x) => x.id);
+const sudIsh_ = (id) => { const s = top_('Sudlar', id); if (!s) throw new Xato('Sud ishi topilmadi.'); return s; };
+const majlis_ = (id) => { const m = top_('Majlislar', id); if (!m) throw new Xato('Majlis topilmadi.'); return m; };
+const kunga_ = (s) => Utilities.formatDate(new Date(s), 'Asia/Tashkent', 'yyyy-MM-dd');
+const kunM_ = (k) => k.slice(8) + '.' + k.slice(5, 7) + '.' + k.slice(0, 4);
+const kunQosh_ = (k, n) => new Date(Date.parse(k + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+const kunOra_ = (a, b) => Math.round((Date.parse(b + 'T00:00:00Z') - Date.parse(a + 'T00:00:00Z')) / 864e5);
+// Tegishli kuni yo'q oyda muddat oyning oxirgi kunida tugaydi (120-modda).
+function oyQosh_(k, n) {
+  const t = Number(k.slice(0, 4)) * 12 + Number(k.slice(5, 7)) - 1 + n, y = Math.floor(t / 12), m = t % 12;
+  const kun = Math.min(Number(k.slice(8)), new Date(Date.UTC(y, m + 1, 0)).getUTCDate());
+  return y + '-' + ('0' + (m + 1)).slice(-2) + '-' + ('0' + kun).slice(-2);
+}
+const instansiya_ = (s) => (s.taft ? 'TAFT' : s.kass ? 'KASS' : s.apel ? 'APEL' : 'BIRINCHI');
+function sudBosqich_(s, ml) {
+  if (s.holat === 'YOPIQ') return 'YOPIQ';
+  if (s.ijro) return 'IJRO';
+  if (s.taft) return 'TAFTISH';
+  if (s.kass) return 'KASSATSIYA';
+  if (s.apel) return 'APELLYATSIYA';
+  if (s.qaror) return 'QAROR';
+  if (ml.some((m) => m.natija)) return 'MUHOKAMA';
+  return s.tayyor || ml.length ? 'TAYYORLASH' : 'ARIZA';
+}
+// Ishning hozirgi holatidan kelib chiqadigan protsessual muddatlar. biz: harakatni biz qilamiz, eslatma shularga yuboriladi.
+function sudMuddat_(s, ml) {
+  if (s.tur === 'BOSHQA' || s.holat === 'YOPIQ') return [];
+  const r = [], bugun = kunga_(hozir_()), sodda = s.tur === 'SODDA', q = (kod, nom, sana, modda, biz) => r.push({ kod: kod, nom: nom, sana: sana, modda: modda, biz: !!biz });
+  if (s.ariza && !s.tayyor && !s.qaror && !ml.length) q('QABUL', 'Sud arizani qabul qilish masalasini hal qiladi', kunQosh_(s.ariza, 5), '152');
+  if (s.tayyor && !s.qaror) {
+    if (sodda) {
+      if (s.taraf === 'JAVOBGAR') q('FIKR0', "Da'vo arizasi yuzasidan yozma fikr berish", kunQosh_(s.tayyor, 15), '203-4', true);
+      q('KORISH0', "Sud ishni ko'rib chiqadi (uzaytirilmaydi)", kunQosh_(s.tayyor, 20), '203-4');
+    } else {
+      if (!ml.some((m) => m.natija)) q('BIRINCHI', "Birinchi sud majlisi o'tkazilishi kerak", kunQosh_(s.tayyor, 20), '165');
+      q('MUHOKAMA', 'Sud muhokamasi tugashi kerak (yana 1 oygacha uzaytirilishi mumkin)', oyQosh_(s.tayyor, 1), '164');
+    }
+  }
+  if (!s.qaror) return r;
+  const apelMuddat = sodda ? kunQosh_(s.qaror, 10) : oyQosh_(s.qaror, 1), kuch = s.kuch || s.apelq || apelMuddat, kuchda = kuch < bugun || !!s.kuch || !!s.apelq;
+  if (!s.apel && !s.kass && !s.taft) {
+    if (kunOra_(s.qaror, bugun) <= 10) q('MATN', "Qarorning to'liq matni yuboriladi", kunQosh_(s.qaror, 5), '186, 188');
+    if (apelMuddat >= bugun && !s.kuch) q('APEL', 'Apellyatsiya shikoyati berish', apelMuddat, '262', true);
+    else {
+      if (oyQosh_(s.qaror, 2) >= bugun) q('TIKLASH', "O'tgan apellyatsiya muddatini tiklashni so'rash (uzrli sabab bilan)", oyQosh_(s.qaror, 2), '262', true);
+      q('KASS', 'Kassatsiya shikoyati berish', oyQosh_(kuch, 6), '285', true);
+    }
+  }
+  const ish = (bosh, tugash, kod, nom, fikr, korish) => {
+    if (!s[bosh] || s[tugash]) return;
+    q('FIKR' + kod, nom + ' shikoyati yuzasidan yozma fikr yuborish', kunQosh_(s[bosh], 20), fikr, true);
+    if (!(sodda && kod === '1')) q('KORISH' + kod, 'Sud ' + nom.toLowerCase() + " shikoyatini ko'radi (yana 1 oygacha uzaytirilishi mumkin)", oyQosh_(s[bosh], 1), korish);
+  };
+  ish('apel', 'apelq', '1', 'Apellyatsiya', '270', '277');
+  ish('kass', 'kassq', '2', 'Kassatsiya', '293', '300');
+  ish('taft', 'taftq', '3', 'Taftish', '322', '324-3');
+  if ((s.apelq || s.kassq) && !s.taft) {
+    let t = oyQosh_(kuch, 12);
+    if (s.kassq && t < s.kassq) t = oyQosh_(s.kassq, 3);
+    q('TAFT', 'Taftish tartibida shikoyat berish', t, '310', true);
+  }
+  if (s.ijro || (kuchda && !(s.apel && !s.apelq) && s.taraf === 'DAVOGAR')) {
+    if (kunOra_(kuch, bugun) <= 10) q('VARAQA', 'Sud ijro varaqasini beradi', kunQosh_(kuch, 5), '336');
+    q('IJRO', 'Ijro varaqasini ijroga taqdim etish', oyQosh_(kuch, 36), '338', true);
+  }
+  return r.sort((a, b) => (a.sana < b.sana ? -1 : 1));
+}
+function sudlar_() {
+  const ml = oqi_('Majlislar');
+  return { ishlar: oqi_('Sudlar').map((s) => { const m = ml.filter((x) => x.ish === s.id), i = instansiya_(s);
+    return Object.assign(toza_(s), { eslatma: '', bosqich: sudBosqich_(s, m), instansiya: i, qoldirish: m.filter((x) => x.natija === 'QOLDIRILDI' && x.instansiya === i).length, muddatlar: sudMuddat_(s, m) }); }), majlislar: ml.map(toza_) };
+}
+const majlisMatn_ = (s, m) => s.nom + '. ' + sanaM_(m.vaqt) + (s.sud ? ', ' + s.sud : '') + (m.xona ? ', ' + m.xona : '');
+// 3 kun, 1 kun va 3 soat qolganda, keyin natija yozilmasa. Shanba kuni dushanbadagi majlis ham eslatiladi.
+const majlisBosqich_ = (vaqt) => { const q = new Date(vaqt).getTime() - Date.now(); return q > 3 * 864e5 ? 0 : q > 864e5 * (hafta_() === 6 ? 2 : 1) ? 1 : q > 3 * 36e5 ? 2 : q > -2 * 36e5 ? 3 : 4; };
+const majlisBelgi_ = (vaqt) => vaqt + '|' + Math.min(majlisBosqich_(vaqt), 2);
+const majlisQosh_ = (men, s, vaqt, xona) => qosh_('Majlislar', { ish: s.id, vaqt: vaqt, xona: kes_(xona, 120), instansiya: instansiya_(s), natija: '', yaratgan: men.id, yaratilgan: hozir_(), eslatma: majlisBelgi_(vaqt) });
+const qachon_ = (k) => { const n = kunOra_(kunga_(hozir_()), k); return n === 0 ? 'Bugun' : n === 1 ? 'Ertaga' : n + ' kundan keyin'; };
+function sudEslat_() {
+  const ml = oqi_('Majlislar'), kim = sudchilar_();
+  oqi_('Sudlar').filter((s) => s.holat !== 'YOPIQ').forEach((s) => {
+    const m = ml.filter((x) => x.ish === s.id);
+    m.filter((x) => !x.natija).forEach((x) => {
+      const b = majlisBosqich_(x.vaqt), e = String(x.eslatma || '').split('|');
+      if (b <= (e[0] === x.vaqt ? Number(e[1]) : 0)) return;
+      yangila_('Majlislar', x, { eslatma: x.vaqt + '|' + b });
+      bildir_(kim, TIZIM, s, 'sud', b === 4 ? 'Sud natijasini yozing' : b === 3 ? 'Sud majlisi vaqti yaqin' : qachon_(kunga_(x.vaqt)) + ' sud majlisi', majlisMatn_(s, x));
+    });
+    let y = {};
+    try { y = JSON.parse(s.eslatma || '{}'); } catch (e) {}
+    let bor = false;
+    sudMuddat_(s, m).filter((d) => d.biz).forEach((d) => {
+      const n = kunOra_(kunga_(hozir_()), d.sana), b = n > 7 ? 0 : n > 3 ? 1 : n > 1 ? 2 : n >= 0 ? 3 : 4, e = String(y[d.kod] || '').split('|');
+      if (n < -3 || b <= (e[0] === d.sana ? Number(e[1]) : 0)) return;
+      y[d.kod] = d.sana + '|' + b; bor = true;
+      bildir_(kim, TIZIM, s, 'sud', n > 0 ? 'Protsessual muddatga ' + n + ' kun qoldi' : n === 0 ? 'Protsessual muddat bugun tugaydi' : "Protsessual muddat o'tdi", s.nom + ': ' + d.nom + '. ' + kunM_(d.sana) + ' (IPK ' + d.modda + '-modda)');
+    });
+    if (bor) yangila_('Sudlar', s, { eslatma: JSON.stringify(y) });
+  });
+}
+// Ertalabki xulosaga sud qatorlari.
+function sudXulosa_() {
+  const bugun = kunga_(hozir_()), keyin = kunQosh_(bugun, hafta_() === 6 ? 2 : 1), ish = {};
+  oqi_('Sudlar').forEach((s) => { if (s.holat !== 'YOPIQ') ish[s.id] = s; });
+  const m = oqi_('Majlislar').filter((x) => ish[x.ish] && !x.natija).sort((a, b) => (a.vaqt < b.vaqt ? -1 : 1)), q = (nom, l) => (l.length ? nom + ': ' + l.map((x) => sanaM_(x.vaqt).slice(11) + ' ' + ish[x.ish].nom.slice(0, 70)).join('; ') : '');
+  const kut = m.filter((x) => kunga_(x.vaqt) < bugun).length;
+  return [q('Bugun sud', m.filter((x) => kunga_(x.vaqt) === bugun)), q(hafta_() === 6 ? 'Dushanbagacha sud' : 'Ertaga sud', m.filter((x) => kunga_(x.vaqt) > bugun && kunga_(x.vaqt) <= keyin)), kut ? 'Natijasi yozilmagan majlis: ' + kut + ' ta' : ''];
+}
+
 /* ---------- Avtomatik eslatmalar ---------- */
 const TIZIM = { id: '' };
 const hafta_ = () => Number(Utilities.formatDate(new Date(), 'Asia/Tashkent', 'u')); // 1 dushanba, 7 yakshanba
@@ -623,6 +821,7 @@ function soatlik() {
         bildir_(rahbarlar_(v).filter((x) => kim.indexOf(x) < 0), TIZIM, v, 'eslatma', 'Vazifa ' + k, nomlar_(kim) + ': ' + m);
       }
     });
+    sudEslat_();
     if (NAVBAT_.length) versiya_(true);
   });
   xabarTarqat_();
@@ -632,15 +831,15 @@ function ertalab() {
   if (hafta_() === 7) return;
   NAVBAT_.length = 0;
   qulfda_(() => {
-    const kunS = (d) => Utilities.formatDate(d, 'Asia/Tashkent', 'yyyy-MM-dd'), h = hozir_(), bugun = kunS(new Date()), vz = oqi_('Vazifalar');
+    const sudX = sudXulosa_(), kunS = (d) => Utilities.formatDate(d, 'Asia/Tashkent', 'yyyy-MM-dd'), h = hozir_(), bugun = kunS(new Date()), vz = oqi_('Vazifalar');
     const qator = (nom, l) => (l.length ? nom + ': ' + l.length + ' ta (' + l.slice(0, 3).map((v) => v.nom.slice(0, 70)).join('; ') + (l.length > 3 ? ' va yana ' + (l.length - 3) + ' ta' : '') + ')' : '');
     const kech = (v) => v.muddat < h, bug = (v) => !kech(v) && kunS(new Date(v.muddat)) === bugun, tartib = (a, b) => (a.muddat < b.muddat ? -1 : 1);
     oqi_('Xodimlar').filter((x) => x.faol === 'ha').forEach((x) => {
       const men = { id: x.id, admin: x.rol === 'ADMIN', yonalish: x.yonalish, jamoa: jamoa_(x.id) }, j = vz.filter((v) => v.holat === 'JARAYONDA').sort(tartib);
       const oz = j.filter((v) => qolgan_(v).indexOf(x.id) >= 0), jm = men.admin || men.jamoa.length ? j.filter((v) => (men.admin || nazorat_(v, men)) && oz.indexOf(v) < 0) : [];
       const t = men.admin || men.jamoa.length ? vz.filter((v) => v.holat === 'TEKSHIRUVDA' && boshqaradi_(v, men)).length : 0, r = !!(men.admin || men.jamoa.length);
-      const m = [t ? 'Tasdiqlashingiz kerak: ' + t + ' ta' : '', qator('Jamoada kechikkan', jm.filter(kech)), qator('Jamoada bugun muddati', jm.filter(bug)),
-        qator(r ? "O'zingizda kechikkan" : 'Kechikkan', oz.filter(kech)), qator(r ? "O'zingizda bugun muddati" : 'Bugun muddati', oz.filter(bug))].filter(Boolean).join('\n');
+      const m = (sudchi_(men) ? sudX : []).concat([t ? 'Tasdiqlashingiz kerak: ' + t + ' ta' : '', qator('Jamoada kechikkan', jm.filter(kech)), qator('Jamoada bugun muddati', jm.filter(bug)),
+        qator(r ? "O'zingizda kechikkan" : 'Kechikkan', oz.filter(kech)), qator(r ? "O'zingizda bugun muddati" : 'Bugun muddati', oz.filter(bug))]).filter(Boolean).join('\n');
       if (m) bildir_([x.id], TIZIM, TIZIM, 'xulosa', r ? 'Jamoaning bugungi holati' : 'Bugungi ishlaringiz', m);
     });
     if (NAVBAT_.length) versiya_(true);
