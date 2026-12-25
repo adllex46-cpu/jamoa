@@ -398,7 +398,7 @@ const YOZISH = {
   xodimSaqla: (b, men) => {
     adminmi_(men);
     const e = email_(b.email), x = b.id ? top_('Xodimlar', b.id) : null;
-    if (b.id && !x) throw new Xato('Xodim topilmadi.');
+    if (b.id && (!x || x.faol === 'ochirilgan')) throw new Xato('Xodim topilmadi.');
     if (!kes_(b.ism, 80)) throw new Xato('Ismni yozing.');
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) throw new Xato("Email noto'g'ri yozilgan.");
     if (oqi_('Xodimlar').some((y) => y.email.toLowerCase() === e && y !== x)) throw new Xato('Bu email boshqa xodimda bor.');
@@ -419,6 +419,28 @@ const YOZISH = {
     } else qosh_('Xodimlar', Object.assign(y, { yaratilgan: hozir_() }));
     kesh_().remove('XODIMLAR');
     tarix_(men, null, x ? "Xodim ma'lumoti yangilandi" : "Xodim qo'shildi", ism_(y));
+  },
+  // Ishdan ketgan xodim: kirishi yopiladi, emaili va telefoni o'chadi, ismi bajargan ishlarida qoladi.
+  xodimOchir: (b, men) => {
+    adminmi_(men);
+    const x = top_('Xodimlar', b.id), k = b.kimga ? top_('Xodimlar', b.kimga) : null;
+    if (!x || x.faol === 'ochirilgan') throw new Xato('Xodim topilmadi.');
+    if (x.id === men.id) throw new Xato("O'zingizni o'chira olmaysiz.");
+    if (b.kimga && (!k || k.faol !== 'ha' || k === x)) throw new Xato("Vazifalarni bu xodimga o'tkazib bo'lmaydi.");
+    const ochiq = oqi_('Vazifalar').filter((v) => v.holat === 'JARAYONDA' && masul_(v).indexOf(x.id) >= 0);
+    const yolgiz = ochiq.filter((v) => masul_(v).length === 1).length;
+    if (yolgiz && !k) throw new Xato(yolgiz + " ta ochiq vazifa faqat shu xodimda. Ularni kimga o'tkazishni tanlang.");
+    ochiq.forEach((v) => {
+      const eski = masul_(v), yangi = eski.filter((i) => i !== x.id);
+      if (k && yangi.indexOf(k.id) < 0) yangi.push(k.id);
+      yangila_('Vazifalar', v, { masullar: yangi.join(',') });
+      if (k && eski.indexOf(k.id) < 0) { tarix_(men, v, "Vazifa boshqa xodimga o'tkazildi", v.nom + ': ' + ism_(x) + ' → ' + ism_(k)); bildir_([k.id], men, v, 'yangi', 'Sizga yangi vazifa keldi', v.nom); }
+    });
+    oqi_('Xodimlar').filter((y) => y.rahbar === x.id).forEach((y) => yangila_('Xodimlar', y, { rahbar: '' }));
+    sessiyalarniYop_(x.id);
+    yangila_('Xodimlar', x, { faol: 'ochirilgan', email: '', telefon: '', rahbar: '' });
+    kesh_().remove('XODIMLAR');
+    tarix_(men, null, "Xodim o'chirildi", ism_(x));
   },
   oqildi: (b, men) => {
     const ids = Array.isArray(b.ids) ? b.ids : null, t = hozir_();

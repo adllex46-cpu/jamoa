@@ -1,6 +1,6 @@
 'use strict';
 importScripts('ombor.js');
-const KESH = 'jamoa-v2';
+const KESH = 'jamoa-v3';
 const FAYL = ['./', 'index.html', 'style.css', 'ombor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {

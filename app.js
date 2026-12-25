@@ -29,7 +29,8 @@ const jamoam = () => men().jamoa || [], rahbar = () => men().admin || jamoam().l
 const YON = { ISLOM: 'Islom moliyasi', IQTISOD: 'Iqtisodiy ishlar' };
 const yonN = (v) => (YON[v.yonalish] ? `<span class="nish ${v.yonalish === 'ISLOM' ? 'islom' : 'iqtisod'}">${YON[v.yonalish]}</span>` : '');
 // Bosh rahbar hammaning, yo'nalish rahbari o'zi va o'z xodimlarining natijasini ko'radi.
-const kuzat = () => H.d.xodimlar.filter((x) => (men().admin ? x.rol !== 'ADMIN' : jamoam().includes(x.id) || x.id === men().id));
+const bor = (x) => x.faol !== 'ochirilgan';
+const kuzat = () => H.d.xodimlar.filter((x) => bor(x) && (men().admin ? x.rol !== 'ADMIN' : jamoam().includes(x.id) || x.id === men().id));
 const lavozim = (x) => (x.rol === 'ADMIN' ? 'Bosh rahbar' : H.d.xodimlar.some((y) => y.rahbar === x.id && y.faol === 'ha') ? 'Yo\'nalish rahbari' : 'Xodim');
 const kech = (v) => v.holat === 'JARAYONDA' && new Date(v.muddat) < new Date();
 const HOLAT = { JARAYONDA: ['Bajarilmoqda', ''], TEKSHIRUVDA: ['Tekshiruvda', 'sariq'], BAJARILDI: ['Bajarildi', 'yashil'], BEKOR: ['Bekor qilingan', 'kul'], KECH: ['Kechikkan', 'qizil'] };
@@ -160,7 +161,7 @@ const KOR = {
     const r = saralangan();
     const f = `<div class="filtr"><select id="f-holat" aria-label="Holat">${opt([['', 'Barcha holatlar'], ...Object.entries(HOLAT).map(([a, n]) => [a, n[0]])], H.holat)}</select>
     <select id="f-muhim" aria-label="Muhimlik">${opt([['', 'Barcha darajalar'], ...Object.entries(MUHIM)], H.muhim)}</select>
-    <select id="f-xodim" aria-label="Xodim">${opt([['', 'Barcha xodimlar'], ...H.d.xodimlar.filter((x) => (men().admin && x.rol !== 'ADMIN') || H.d.vazifalar.some((v) => masul(v).includes(x.id))).map((x) => [x.id, ism(x.id)])], H.xodim)}</select>
+    <select id="f-xodim" aria-label="Xodim">${opt([['', 'Barcha xodimlar'], ...H.d.xodimlar.filter((x) => (men().admin && x.rol !== 'ADMIN' && bor(x)) || H.d.vazifalar.some((v) => masul(v).includes(x.id))).map((x) => [x.id, ism(x.id)])], H.xodim)}</select>
     <select id="f-yon" aria-label="Yo'nalish">${opt([['', "Barcha yo'nalishlar"], ...Object.entries(YON), ['UMUMIY', 'Umumiy']], H.yon)}</select>
     <button class="tug" data-a="tozala">Filtrni tozalash</button><button class="tug" data-a="kanban">${H.kanban ? "Ro'yxat" : 'Kanban'}</button></div>`;
     return sarl('Vazifalar', r.length + ' ta vazifa', yangiT()) + f + (H.kanban
@@ -168,15 +169,15 @@ const KOR = {
       : `<div class="royx">${r.map(karta).join('')}</div>${r.length ? '' : '<p class="kut">Bunday vazifa topilmadi.</p>'}`);
   },
   tuzilma() {
-    const f = H.d.xodimlar.filter((x) => x.faol === 'ha'), bosh = f.filter((x) => x.rol === 'ADMIN'), bor = (x) => f.some((y) => y.rahbar === x.id);
-    const yonR = f.filter((x) => x.rol !== 'ADMIN' && bor(x)), alohida = f.filter((x) => x.rol !== 'ADMIN' && !bor(x) && !f.some((y) => y.id === x.rahbar));
+    const f = H.d.xodimlar.filter((x) => x.faol === 'ha'), bosh = f.filter((x) => x.rol === 'ADMIN'), boshliq = (x) => f.some((y) => y.rahbar === x.id);
+    const yonR = f.filter((x) => x.rol !== 'ADMIN' && boshliq(x)), alohida = f.filter((x) => x.rol !== 'ADMIN' && !boshliq(x) && !f.some((y) => y.id === x.rahbar));
     const quti = (x, t = '') => `<div class="quti ${t} ${x.id === men().id ? 'men' : ''}">${av(x.id)}<div><strong>${esc(ism(x.id))}</strong><div class="kich">${esc(x.lavozim)}</div></div>${men().admin ? `<button class="tug" data-x="${x.id}">Tahrirlash</button>` : ''}</div>`;
     return sarl('Tuzilma', "Kim kimga vazifa beradi va kimni nazorat qiladi", men().admin ? '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>' : '') + `<div class="sxema"><div class="tepa">${bosh.map((x) => quti(x, 'bosh-r')).join('')}<p class="kich xira">Bosh rahbar: hamma yo'nalish, hamma xodimga vazifa beradi va nazorat qiladi</p></div>
     <div class="shox">${yonR.map((x) => `<section class="karta"><h2>${YON[x.yonalish] ? yonN(x) : "Yo'nalish belgilanmagan"}</h2>${quti(x, 'yon-r')}<p class="kich xira">Quyidagi xodimlarga vazifa beradi va nazorat qiladi:</p><div class="past-x">${f.filter((y) => y.rahbar === x.id).map((y) => quti(y)).join('')}</div></section>`).join('')}
     ${alohida.length ? `<section class="karta"><h2><span class="nish kul">Bosh rahbarga bevosita</span></h2><div class="past-x tekis">${alohida.map((y) => quti(y)).join('')}</div></section>` : ''}</div></div>`;
   },
   xodimlar() {
-    return sarl('Xodimlar', H.d.xodimlar.filter((x) => x.faol === 'ha').length + ' ta faol hisob', '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<div class="royx">${H.d.xodimlar.map((x) => { const n = natija(x.id); return `<div class="karta"><div class="qator" style="padding-top:0">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div>${x.faol === 'ha' ? '' : '<span class="nish kul">Nofaol</span>'}</div>
+    return sarl('Xodimlar', H.d.xodimlar.filter((x) => x.faol === 'ha').length + ' ta faol hisob', '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<div class="royx">${H.d.xodimlar.filter(bor).map((x) => { const n = natija(x.id); return `<div class="karta"><div class="qator" style="padding-top:0">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div>${x.faol === 'ha' ? '' : '<span class="nish kul">Nofaol</span>'}</div>
     <p class="kich" style="margin-bottom:8px"><strong>${lavozim(x)}</strong> ${yonN(x)}${odam(x.rahbar) ? `<br>Rahbari: ${esc(ism(x.rahbar))}` : ''}</p><p class="kich uzun">${esc(x.email)}${x.telefon ? '<br>' + esc(x.telefon) : ''}</p><p class="kich xira" style="margin:10px 0">Faol ${n.faol} · Bajarildi ${n.bajarildi} · Kechikkan ${n.kech} · Natija ${n.foiz === null ? '-' : n.foiz + '%'}</p>
     <button class="tug" data-x="${x.id}">Tahrirlash</button> <button class="tug" data-xv="${x.id}">Vazifalari</button></div>`; }).join('')}</div>`;
   },
@@ -231,7 +232,16 @@ function xodimForma(x) {
   <label>Lavozim<input id="x-lav" value="${esc(x?.lavozim)}"></label><label>Huquqi<select id="x-rol">${opt([['XODIM', 'Xodim'], ['ADMIN', 'Bosh rahbar']], x?.rol || 'XODIM')}</select></label>
   <label>Yo'nalishi<select id="x-yon">${opt([['', 'Belgilanmagan'], ...Object.entries(YON)], x?.yonalish || '')}</select></label><label>Kimga bo'ysunadi<select id="x-rah">${opt([['', 'Bosh rahbarga bevosita'], ...H.d.xodimlar.filter((y) => y.rol !== 'ADMIN' && y.faol === 'ha' && !y.rahbar && y.id !== x?.id).map((y) => [y.id, ism(y.id)])], x?.rahbar || '')}</select></label></div>
   <p class="kich xira" style="margin-bottom:14px">Kimgadir kamida bitta xodim bo'ysunsa, u avtomatik yo'nalish rahbari bo'ladi.</p>
-  ${x ? `<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="x-faol" ${x.faol === 'ha' ? 'checked' : ''} style="width:18px;height:18px;margin:0">Hisob faol (o'chirilsa, tizimga kira olmaydi)</label>` : '<p class="xira">Xodim shu email bilan kiradi, kirish kodi o\'sha emailga boradi.</p>'}<p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">Saqlash</button></div></form>`);
+  ${x ? `<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="x-faol" ${x.faol === 'ha' ? 'checked' : ''} style="width:18px;height:18px;margin:0">Hisob faol (belgini olsangiz, vaqtincha kira olmaydi)</label>` : '<p class="xira">Xodim shu email bilan kiradi, kirish kodi o\'sha emailga boradi.</p>'}<p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">Saqlash</button>${x && x.id !== men().id ? `<button type="button" class="tug xavf" data-a="xodim-och" data-id="${x.id}">Xodimni o'chirish</button>` : ''}</div></form>`);
+}
+function xodimOchirForma(x) {
+  const o = H.d.vazifalar.filter((v) => v.holat === 'JARAYONDA' && masul(v).includes(x.id)), y = o.filter((v) => masul(v).length === 1).length, q = H.d.xodimlar.filter((z) => z.rahbar === x.id && z.faol === 'ha');
+  och(`<form id="f-xodim-och" data-id="${x.id}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">${esc(ism(x.id))} o'chirilsinmi?</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana">
+  <p style="margin-bottom:14px">U tizimga boshqa kira olmaydi va ro'yxatlardan yo'qoladi. Emaili va telefoni o'chadi. Bajargan vazifalari, izohlari va fayllari ismi bilan qoladi.</p>
+  ${q.length ? `<div class="eslat">Unga bo'ysunadigan xodimlar bosh rahbarga bevosita o'tadi: ${esc(q.map((z) => ism(z.id)).join(', '))}. Keyin "Tahrirlash"da yangi rahbarini tanlang.</div>` : ''}
+  ${o.length ? `<label>${o.length} ta ochiq vazifasini kimga o'tkazamiz?<select id="xo-kimga" ${y ? 'required' : ''}>${opt([['', y ? 'Xodimni tanlang' : "Hech kimga, qolgan mas'ullar davom ettiradi"], ...H.d.xodimlar.filter((z) => z.faol === 'ha' && z.id !== x.id).map((z) => [z.id, ism(z.id)])], '')}</select></label>
+  <ul class="xira" style="margin:0;padding-left:20px">${o.map((v) => `<li>${esc(v.nom)}</li>`).join('')}</ul>` : '<p class="xira">Ochiq vazifasi yo\'q.</p>'}
+  <p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug xavf">O'chirish</button><button type="button" class="tug" data-x="${x.id}">Orqaga</button></div></form>`);
 }
 function xabarlarOyna() {
   const x = H.d.xabarlar;
@@ -265,7 +275,7 @@ addEventListener('appinstalled', () => { H.orn = null; xabar("Ilova o'rnatildi."
 function yurit(s) { H.sahifa = s; $('aside')?.classList.remove('ochiq'); chiz(); scrollTo(0, 0); }
 const AMAL = {
   qayta: () => location.reload(), 'boshqa-email': () => kirishChiz(false), menyu: () => $('aside').classList.toggle('ochiq'), yop: () => oyna.close(),
-  yangi: () => vazifaForma(), 'xodim-yangi': () => xodimForma(), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
+  yangi: () => vazifaForma(), 'xodim-yangi': () => xodimForma(), 'xodim-och': (t) => xodimOchirForma(odam(t.dataset.id)), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
   kanban: () => { H.kanban = !H.kanban; chiz(); }, tozala: () => { H.holat = H.xodim = H.muhim = H.yon = H.qidir = ''; chiz(); },
   oqildi: async (t) => { if (await amal(t, 'oqildi', {})) xabarlarOyna(); },
   chiqish: async (t) => { t.disabled = true; try { await OBUNA?.unsubscribe(); } catch {} OBUNA = null; try { await sorov('chiqish'); } catch {} navigator.clearAppBadge?.().catch(() => {}); kirishga(); },
@@ -318,6 +328,7 @@ document.addEventListener('submit', async (e) => {
     if (new Date(q('v-muddat')) <= new Date(q('v-bosh'))) { x.textContent = "Muddat boshlanishdan keyin bo'lishi kerak."; return; }
     await amal(t, id ? 'vazifaTahrir' : 'vazifaYarat', { id, nom: q('v-nom'), tavsif: q('v-tavsif'), masullar: m, boshlanish: new Date(q('v-bosh')).toISOString(), muddat: new Date(q('v-muddat')).toISOString(), muhimlik: q('v-muhim'), kategoriya: q('v-kat'), yonalish: $('#v-yon')?.value, rahbar_izohi: q('v-izoh') }, id ? "O'zgarish saqlandi." : 'Vazifa berildi, xodimga xabar ketdi.', yopil);
   } else if (f.id === 'f-xodim') await amal(t, 'xodimSaqla', { id, ism: q('x-ism'), familiya: q('x-fam'), email: q('x-email'), telefon: q('x-tel'), lavozim: q('x-lav'), rol: q('x-rol'), yonalish: q('x-yon'), rahbar: q('x-rah'), faol: $('#x-faol') ? $('#x-faol').checked : true }, 'Saqlandi.', yopil);
+  else if (f.id === 'f-xodim-och') await amal(t, 'xodimOchir', { id, kimga: $('#xo-kimga')?.value || '' }, "Xodim o'chirildi.", yopil);
   else if (f.id === 'f-qaytar') await amal(t, 'qaytar', { id, sabab: q('q-sabab') }, 'Vazifa xodimga qaytarildi.', yopil);
 });
 document.addEventListener('input', (e) => {
