@@ -48,7 +48,7 @@ main{padding:28px;max-width:1240px}
 .qator .bosh{flex:1}
 .av{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#dbe6ff;color:#1c48b8;font-weight:600;font-size:13px;flex:none}
 .av+.av{margin-left:-14px;border:2px solid #fff}
-.filtr{display:grid;grid-template-columns:2fr 1fr 1fr 1fr auto;gap:10px;margin-bottom:16px}
+.filtr{display:grid;grid-template-columns:repeat(auto-fit,minmax(175px,1fr));gap:10px;margin-bottom:16px}
 .royx{display:grid;grid-template-columns:repeat(auto-fill,minmax(310px,1fr));gap:14px}
 .vz{display:flex;flex-direction:column;gap:10px;text-align:left;cursor:pointer;width:100%}
 .vz:hover{border-color:#9db4e6}.vz h3{margin:0;font-size:16px;line-height:1.35;font-weight:600;overflow-wrap:anywhere}
@@ -64,6 +64,13 @@ table{width:100%;border-collapse:collapse}th,td{padding:10px;text-align:left;bor
 .oy>div{background:var(--karta);min-height:104px;padding:8px}.oy .hk{min-height:0;font-size:13px;color:var(--xira)}.oy .bosq{background:#f8fafd}.oy .bugun>span{background:var(--ko);color:#fff;border-radius:20px;padding:1px 8px}
 .oy button{display:block;width:100%;margin-top:4px;border:0;border-radius:6px;padding:3px 6px;text-align:left;cursor:pointer;background:var(--och);color:#1c48b8;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .oy button.qizil{background:var(--qf);color:var(--qizil)}.oy button.yashil{background:var(--yf);color:var(--yashil)}.oy button.sariq{background:var(--sf);color:var(--sariq)}
+
+.nish.islom{background:#e3f1f4;color:#0b5a6b}.nish.iqtisod{background:#efe9fb;color:#5a35a0}
+.sxema{display:grid;gap:26px}.tepa{display:grid;justify-items:center;gap:8px;text-align:center}
+.shox{display:grid;grid-template-columns:repeat(auto-fit,minmax(290px,1fr));gap:16px;align-items:start;position:relative;padding-top:22px;border-top:2px solid #b9c6de}
+.quti{display:flex;align-items:center;gap:12px;padding:12px 14px;border:1px solid var(--chiz);border-radius:12px;background:var(--karta);text-align:left}.quti>div{flex:1}.quti .tug{min-height:36px;padding:4px 10px;font-size:14px}
+.quti.bosh-r{background:var(--navy);color:#fff;min-width:min(340px,100%)}.quti.bosh-r .tug{color:var(--matn)}.quti.yon-r{background:var(--och);border-color:#b7caf5;margin-bottom:10px}.quti.men{outline:2px solid var(--ko);outline-offset:1px}
+.past-x{display:grid;gap:10px;margin:10px 0 0 10px;padding-left:16px;border-left:2px solid #b9c6de}.past-x.tekis{margin:0;padding:0;border:0}
 
 /* Oyna */
 dialog{border:0;padding:0;margin:0 0 0 auto;width:min(660px,100%);max-width:none;height:100dvh;max-height:none;background:var(--karta);color:var(--matn);box-shadow:-20px 0 60px #0b1a3340}
@@ -86,7 +93,7 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-weight:500;padding:0}
  .tuz,.kirish,.ikki{grid-template-columns:minmax(0,1fr)}.kirish .chap{padding:28px 24px}.kirish .chap h1{font-size:30px}.kirish{grid-template-rows:auto 1fr}
  aside{position:fixed;z-index:20;left:0;width:260px;transform:translateX(-100%);transition:transform .2s;visibility:hidden}aside.ochiq{transform:none;visibility:visible;box-shadow:0 0 0 100vmax #0b1a3380}
  .menyu{display:inline-flex}.yuq{padding:10px 16px}main{padding:18px 16px}
- .son4{grid-template-columns:1fr 1fr}.filtr{grid-template-columns:1fr 1fr}.filtr>:first-child{grid-column:1/-1}
+ .son4{grid-template-columns:1fr 1fr}
  .oy>div{min-height:66px;padding:4px}.oy button{padding:2px;font-size:12px}
 }
 @media(max-width:480px){.jam,.tanla{grid-template-columns:1fr}.royx{grid-template-columns:minmax(0,1fr)}}
