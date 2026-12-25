@@ -21,5 +21,6 @@ self.sorov = async (amal, b = {}) => {
   if (!r.ok) throw new Error('Server javob bermadi. Qayta urinib ko\'ring.');
   const j = await r.json();
   if (!j.ok) throw Object.assign(new Error(j.xato), { kirish: j.xato === 'KIRISH' });
+  if (j.d) j.r._d = j.d;
   return j.r;
 };

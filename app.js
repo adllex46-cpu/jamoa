@@ -3,7 +3,7 @@
 const $ = (s, t = document) => t.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
 const ilova = $('#ilova'), oyna = $('#oyna');
-const H = { d: null, sahifa: 'panel', qidir: '', holat: '', xodim: '', muhim: '', yon: '', kanban: false, oy: null, kirishEmail: '', orn: null, band: false };
+const H = { d: null, sahifa: 'panel', qidir: '', tab: 'OCHIQ', xodim: '', muhim: '', yon: '', kor: 'royxat', tanla: new Set(), oy: null, kirishEmail: '', orn: null, band: false };
 
 /* ---------- Yordamchi ---------- */
 const IKON = {
@@ -25,6 +25,7 @@ const ism = (id) => { const x = odam(id); return x ? `${x.ism} ${x.familiya}`.tr
 const av = (id) => { const x = odam(id); return `<span class="av" title="${esc(ism(id))}">${esc(((x?.ism || '?')[0] + (x?.familiya || '')[0]).toUpperCase().replace('UNDEFINED', ''))}</span>`; };
 const masul = (v) => v.masullar.split(',').filter(Boolean);
 const men = () => H.d.men;
+try { H.kor = localStorage.kor || 'royxat'; } catch {}
 function ulan(x, qisqa) {
   const u = H.d.ulanish?.[x.id]; if (!u) return '';
   if (qisqa) return `<div class="kich"><i class="nuqta ${u.qurilma ? 'bor' : ''}"></i>${u.qurilma ? 'Ulangan' : u.oxirgi ? 'Chiqib ketgan' : 'Hali kirmagan'}</div>`;
@@ -78,7 +79,8 @@ async function amal(tugma, nom, b, gap, keyin) {
   H.band = true; if (tugma) tugma.disabled = true;
   try {
     const r = await sorov(nom, b);
-    H.d = await sorov('hammasi');
+    H.d = r._d || await sorov('hammasi');
+    H.tanla.clear();
     if (keyin) keyin(r);
     chiz();
     if (gap) xabar(gap);
@@ -126,7 +128,7 @@ function chiz(fon) {
   document.title = (oqilmagan ? `(${oqilmagan}) ` : '') + 'JAMOA';
   if (navigator.setAppBadge) (oqilmagan ? navigator.setAppBadge(oqilmagan) : navigator.clearAppBadge()).catch(() => {});
   ilova.innerHTML = `<div class="tuz"><aside class="${menyu ? 'ochiq' : ''}"><div class="brend"><img src="icon-192.png" alt="">JAMOA</div>
-  ${SAHIFA().map(([a, n]) => `<button data-s="${a}" ${H.sahifa === a ? 'aria-current="page"' : ''}>${ikon(a)}${n}${a === 'vazifalar' && k ? `<b class="son" title="Kechikkan yoki tekshiruvda">${k}</b>` : ''}</button>`).join('')}
+  ${SAHIFA().map(([a, n]) => [a, a === 'panel' && !rahbar() ? 'Mening ishlarim' : n]).map(([a, n]) => `<button data-s="${a}" ${H.sahifa === a ? 'aria-current="page"' : ''}>${ikon(a)}${n}${a === 'vazifalar' && k ? `<b class="son" title="E'tibor talab qiladi: kechikkan yoki tasdiq kutmoqda">${k}</b>` : ''}</button>`).join('')}
   <div class="kim"><strong>${esc(ism(men().id))}</strong><div class="kich">${lavozim(odam(men().id))}</div></div><button data-a="chiqish">${ikon('chiqish')}Chiqish</button></aside>
   <div><div class="yuq"><button class="tug menyu" data-a="menyu" aria-label="Menyu">${ikon('menyu')}</button><div class="bosh"><input id="qidir" type="search" placeholder="Vazifa qidirish" aria-label="Vazifa qidirish" value="${esc(H.qidir)}"></div>
   <button class="tug qong" data-a="xabarlar" aria-label="Bildirishnomalar, ${oqilmagan} ta o'qilmagan">${ikon('qong')}${oqilmagan ? `<b>${oqilmagan > 99 ? '99+' : oqilmagan}</b>` : ''}</button></div>
@@ -138,41 +140,95 @@ function chiz(fon) {
 const vz = (id) => H.d.vazifalar.find((v) => v.id === id);
 const sarl = (n, t, o = '') => `<div class="sarl"><div><h1>${n}</h1><p class="xira">${t}</p></div>${o}</div>`;
 const yangiT = () => (rahbar() ? '<button class="tug asos" data-a="yangi">Yangi vazifa</button>' : '');
-const karta = (v) => `<button class="karta vz" data-v="${v.id}"><span>${nish(v)} ${v.muhimlik === 'YUQORI' ? '<span class="nish qizil">Yuqori</span>' : ''} ${yonN(v)} <span class="kich xira">${esc(v.kategoriya)}</span></span>
-  <h3>${esc(v.nom)}</h3>${v.tavsif && v.tavsif !== v.nom ? `<span class="tv">${esc(v.tavsif)}</span>` : ''}
-  <span class="kich ${kech(v) ? 'xatolik' : 'xira'}">Muddat: ${vaqt(v.muddat)}<br>${qoldi(v)}</span>
-  ${v.holat === 'JARAYONDA' ? `<span class="yol"><i style="width:${Number(v.jarayon) || 0}%"></i></span>` : ''}
-  <span class="past"><span>${masul(v).slice(0, 4).map(av).join('')}</span>${masul(v).length === 1 ? esc(ism(masul(v)[0])) : masul(v).length + ' xodim'}<span style="margin-left:auto">${H.d.izohlar.filter((i) => i.vazifa === v.id).length} izoh</span></span></button>`;
-function saralangan() {
-  const q = H.qidir.trim().toLowerCase(), t = { KECH: 0, TEKSHIRUVDA: 1, JARAYONDA: 2, BAJARILDI: 3, BEKOR: 4 };
-  return H.d.vazifalar.filter((v) => (!q || (v.nom + ' ' + v.tavsif + ' ' + v.kategoriya).toLowerCase().includes(q)) && (!H.holat || hol(v) === H.holat) && (!H.xodim || masul(v).includes(H.xodim)) && (!H.muhim || v.muhimlik === H.muhim) && (!H.yon || (v.yonalish || 'UMUMIY') === H.yon))
-    .sort((a, b) => t[hol(a)] - t[hol(b)] || (t[hol(a)] < 3 ? a.muddat.localeCompare(b.muddat) : b.yaratilgan.localeCompare(a.yaratilgan)));
+const tugma = (t, a, id, m) => `<button class="tug kichik ${t}" ${a} data-id="${id}">${m}</button>`;
+const kunBoshi = (d) => { d = new Date(d); d.setHours(0, 0, 0, 0); return d; };
+const kunFarq = (s) => Math.round((kunBoshi(s) - kunBoshi(new Date())) / 864e5);
+// Muddat ustuni: rahbar bir qarashda nima bo'layotganini ko'rsin.
+function muddatU(v) {
+  const s = vaqt(v.muddat).slice(11);
+  if (v.holat === 'TEKSHIRUVDA') return ['Topshirgan ' + kun(v.topshirilgan), v.topshirilgan > v.muddat ? 'muddatidan kech' : 'muddatida', v.topshirilgan > v.muddat ? 'sariqm' : 'yashilm'];
+  if (v.holat === 'BAJARILDI') return ['Bajarilgan ' + kun(v.topshirilgan || v.tasdiqlangan || v.muddat), v.topshirilgan > v.muddat ? 'muddatidan kech' : 'muddatida', ''];
+  if (v.holat === 'BEKOR') return ['Bekor qilingan', '', ''];
+  const f = kunFarq(v.muddat);
+  if (kech(v)) return [f ? `${-f} kun kechikdi` : 'Bugun kechikdi', vaqt(v.muddat), 'qizilm'];
+  return [f === 0 ? 'Bugun ' + s : f === 1 ? 'Ertaga ' + s : f + ' kun qoldi', vaqt(v.muddat), f <= 1 ? 'sariqm' : ''];
 }
+function amallar(v) {
+  const m = masul(v).includes(men().id), b = [];
+  if (v.holat === 'TEKSHIRUVDA' && v.boshqara) b.push(tugma('ok', 'data-q="tasdiqla"', v.id, 'Tasdiqlash'), tugma('', 'data-a="qaytar"', v.id, 'Qaytarish'));
+  if (v.holat === 'JARAYONDA') {
+    if (m) b.push(tugma('ok', 'data-a="topshir"', v.id, 'Bajarildi'));
+    if (rahbar() && masul(v).some((x) => x !== men().id)) b.push(tugma('', 'data-q="eslat"', v.id, 'Eslatish'));
+    if (v.boshqara) b.push(tugma('', 'data-a="muddat"', v.id, 'Muddat'));
+  }
+  return b.join('');
+}
+// Bitta vazifa qatori. t: tanlash katakchasi, x: mas'ullar ustuni.
+function qator(v, { t = false, x = true } = {}) {
+  const [a, b, r] = muddatU(v), iz = H.d.izohlar.filter((i) => i.vazifa === v.id).length, fl = H.d.fayllar.filter((f) => f.vazifa === v.id).length;
+  const q = [YON[v.yonalish], v.kategoriya !== 'Umumiy' && v.kategoriya, iz && iz + ' izoh', fl && fl + ' fayl', v.holat === 'JARAYONDA' && Number(v.jarayon) > 0 && v.jarayon + '% bajarilgan'].filter(Boolean).map(esc).join(' · ');
+  return `<div class="qv ${hol(v)} ${x ? '' : 'xsiz'}">${t ? `<label class="kat"><input type="checkbox" data-t="${v.id}" ${H.tanla.has(v.id) ? 'checked' : ''} aria-label="Tanlash: ${esc(v.nom)}"></label>` : ''}
+  <button class="vz" data-v="${v.id}"><strong>${esc(v.nom)}</strong><span class="kich xira">${v.muhimlik === 'YUQORI' ? '<b class="qizilm">Muhim</b> ' : ''}${v.holat === 'JARAYONDA' && v.qaytarish_sababi ? `<b class="sariqm">Qaytarilgan: ${esc(v.qaytarish_sababi.slice(0, 80))}</b> ` : ''}${q}</span></button>
+  ${x ? `<span class="qm">${masul(v).slice(0, 3).map(av).join('')}<span class="kich">${masul(v).length === 1 ? esc(ism(masul(v)[0])) : masul(v).map((y) => esc(odam(y)?.ism || '')).join(', ')}</span></span>` : ''}
+  <span class="qd"><strong class="${r}">${a}</strong><span class="kich xira">${b}</span></span><span class="qa">${amallar(v)}</span></div>`;
+}
+const TAB = { OCHIQ: ['Ochiq', (v) => ['JARAYONDA', 'TEKSHIRUVDA'].includes(v.holat)], KECH: ['Kechikkan', kech], TEKSHIRUVDA: ['Tasdiq kutmoqda', (v) => v.holat === 'TEKSHIRUVDA'], JARAYONDA: ['Bajarilmoqda', (v) => hol(v) === 'JARAYONDA'], BAJARILDI: ['Bajarilgan', (v) => v.holat === 'BAJARILDI'], BEKOR: ['Bekor qilingan', (v) => v.holat === 'BEKOR'], HAMMASI: ['Hammasi', () => true] };
+const TART = { KECH: 0, JARAYONDA: 1, TEKSHIRUVDA: 2, BAJARILDI: 3, BEKOR: 4 };
+const tartib = (a, b) => TART[hol(a)] - TART[hol(b)] || (TART[hol(a)] < 2 ? a.muddat.localeCompare(b.muddat) : String(b.topshirilgan).localeCompare(String(a.topshirilgan)));
+// Tab'dan tashqari hamma filtr (tab yonidagi sonlar shu ro'yxatdan hisoblanadi).
+function filtrlangan() {
+  const q = H.qidir.trim().toLowerCase();
+  return H.d.vazifalar.filter((v) => (!q || (v.nom + ' ' + v.tavsif + ' ' + v.kategoriya + ' ' + masul(v).map(ism).join(' ')).toLowerCase().includes(q)) && (!H.xodim || masul(v).includes(H.xodim)) && (!H.muhim || v.muhimlik === H.muhim) && (!H.yon || (v.yonalish || 'UMUMIY') === H.yon)).sort(tartib);
+}
+function yuklama(id) {
+  const m = H.d.vazifalar.filter((v) => masul(v).includes(id)), n = (f) => m.filter(f).length;
+  return { ochiq: n((v) => hol(v) === 'JARAYONDA'), kech: n(kech), tek: n((v) => v.holat === 'TEKSHIRUVDA') };
+}
+const blok = (n, soni, izoh, ichi, tab, rang = '') => `<section class="karta blok"><header><h2>${n} <span class="soni ${rang}">${soni}</span></h2>${izoh ? `<span class="kich xira">${izoh}</span>` : ''}${tab ? `<button class="tug kichik" data-h="${tab}">Hammasi</button>` : ''}</header>${ichi}</section>`;
 const opt = (r, t) => r.map(([a, n]) => `<option value="${esc(a)}" ${a === t ? 'selected' : ''}>${esc(n)}</option>`).join('');
 
 const KOR = {
   panel() {
-    const v = H.d.vazifalar, s = (f) => v.filter(f).length, kunlar = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); return kk(d); });
-    const son = kunlar.map((k) => [k, s((x) => kk(x.yaratilgan) === k), s((x) => x.topshirilgan && kk(x.topshirilgan) === k)]), eng = Math.max(1, ...son.flatMap((x) => [x[1], x[2]]));
-    const ust = v.filter((x) => ['KECH', 'JARAYONDA'].includes(hol(x)) || (x.boshqara && x.holat === 'TEKSHIRUVDA')).sort((a, b) => a.muddat.localeCompare(b.muddat)).slice(0, 6);
-    const reyt = rahbar() ? kuzat().filter((x) => x.faol === 'ha').map((x) => [x, natija(x.id)]).sort((a, b) => (b[1].foiz ?? -1) - (a[1].foiz ?? -1)) : [];
-    const n = natija(men().id);
-    return sarl(rahbar() ? 'Jamoa holati' : 'Mening ishlarim', kun(new Date()), yangiT()) + `<div class="son4">
-    ${[['', 'Jami vazifa', v.length], ['JARAYONDA', 'Bajarilmoqda', s((x) => hol(x) === 'JARAYONDA')], ['TEKSHIRUVDA', 'Tekshiruvda', s((x) => x.holat === 'TEKSHIRUVDA')], ['KECH', 'Kechikkan', s(kech)]].map(([a, m, k]) => `<button class="karta" data-h="${a}"><span class="xira">${m}</span><strong ${a === 'KECH' && k ? 'style="color:var(--qizil)"' : ''}>${k}</strong></button>`).join('')}</div>
-    <div class="ikki"><div class="karta"><h2>E'tibor talab qiladi</h2>${ust.map((x) => `<button class="bx" data-v="${x.id}">${nish(x)} <strong>${esc(x.nom)}</strong><div class="kich xira">${esc(masul(x).map(ism).join(', '))} · ${qoldi(x)}</div></button>`).join('') || '<p class="xira">Ochiq vazifa yo\'q.</p>'}</div>
-    <div class="karta">${rahbar() ? `<h2>Xodimlar natijasi</h2>${reyt.map(([x, r]) => `<div class="qator">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div><strong>${r.foiz === null ? '-' : r.foiz + '%'}</strong></div>`).join('')}` : `<h2>Natijam</h2><p style="font-size:32px;font-weight:600">${n.foiz === null ? '-' : n.foiz + '%'}</p><p class="xira">${n.bajarildi} ta bajarilgan, shundan ${n.vaqtida} tasi muddatida. ${n.kech} ta kechikkan.</p>`}</div></div>
-    <div class="karta"><h2>So'nggi 7 kun <span class="kich xira"><i class="belgi b"></i>Bajarildi<i class="belgi"></i>Berildi</span></h2><div class="ust">${son.map(([k, a, b]) => `<div><div class="juft"><i class="b" style="height:${b / eng * 100}%" title="Bajarildi: ${b}"></i><i style="height:${a / eng * 100}%" title="Berildi: ${a}"></i></div><span class="kich xira">${k.slice(8)}.${k.slice(5, 7)}<br>${b} / ${a}</span></div>`).join('')}</div></div>`;
+    const v = [...H.d.vazifalar].sort(tartib), yaqin = (x) => hol(x) === 'JARAYONDA' && kunFarq(x.muddat) <= 7, meniki = v.filter((x) => masul(x).includes(men().id));
+    if (!rahbar()) return KOR.ishlarim(meniki);
+    const T = v.filter((x) => x.holat === 'TEKSHIRUVDA' && x.boshqara).sort((a, b) => a.topshirilgan.localeCompare(b.topshirilgan)), K = v.filter((x) => kech(x) && (!masul(x).includes(men().id) || masul(x).length > 1)), Y = v.filter((x) => yaqin(x) && (!masul(x).includes(men().id) || masul(x).length > 1));
+    const oz = men().admin ? meniki.filter((x) => x.holat === 'JARAYONDA') : meniki.filter((x) => ['JARAYONDA', 'TEKSHIRUVDA'].includes(x.holat));
+    const x = kuzat().filter((e) => e.faol === 'ha' && e.id !== men().id).map((e) => [e, yuklama(e.id)]).sort((a, b) => b[1].kech - a[1].kech || b[1].ochiq - a[1].ochiq), eng = Math.max(1, ...x.map(([, y]) => y.ochiq + y.kech + y.tek));
+    const bir = [['KECH', 'Kechikkan', v.filter(kech).length, 'qizilm'], ['TEKSHIRUVDA', 'Tasdiq kutmoqda', v.filter((y) => y.holat === 'TEKSHIRUVDA').length, 'sariqm'], ['JARAYONDA', 'Bajarilmoqda', v.filter((y) => hol(y) === 'JARAYONDA').length, ''], ['BAJARILDI', 'Bajarilgan', v.filter((y) => y.holat === 'BAJARILDI').length, 'yashilm']];
+    const s5 = (r) => r.slice(0, 5);
+    return sarl('Boshqaruv paneli', kun(new Date()), yangiT()) + `<div class="son4">${bir.map(([a, m, n, c]) => `<button class="karta" data-h="${a}"><strong class="${n ? c : 'xira'}">${n}</strong><span>${m}</span></button>`).join('')}</div>
+    <div class="panel"><div>
+    ${blok('Tasdiqlashingiz kerak', T.length, T.length > 1 ? 'Eng oldin topshirilgani birinchi' : '', T.length ? s5(T).map((y) => qator(y)).join('') + (T.length > 5 ? `<button class="yana" data-h="TEKSHIRUVDA">Yana ${T.length - 5} ta, birdaniga tasdiqlash ham mumkin</button>` : '') : '<p class="bosh-q">Tasdiqlanadigan vazifa yo\'q.</p>', T.length ? 'TEKSHIRUVDA' : '', T.length ? 'sariq' : '')}
+    ${blok('Kechikkan vazifalar', K.length, '', K.length ? s5(K).map((y) => qator(y)).join('') + (K.length > 5 ? `<button class="yana" data-h="KECH">Yana ${K.length - 5} ta</button>` : '') : '<p class="bosh-q">Kechikkan vazifa yo\'q.</p>', K.length ? 'KECH' : '', K.length ? 'qizil' : '')}
+    ${blok('Yaqin 7 kunda muddati keladi', Y.length, '', Y.length ? s5(Y).map((y) => qator(y)).join('') : '<p class="bosh-q">Yaqin kunlarda muddat yo\'q.</p>', Y.length > 5 ? 'JARAYONDA' : '')}
+    ${oz.length ? blok("O'zimning vazifalarim", oz.length, '', s5(oz).map((y) => qator(y, { x: false })).join(''), '') : ''}
+    </div><div>${blok('Xodimlar', x.length, '', x.map(([e, y]) => `<div class="xq"><button class="xq-b" data-xv="${e.id}"><i class="nuqta ${H.d.ulanish?.[e.id]?.qurilma ? 'bor' : ''}" title="${H.d.ulanish?.[e.id]?.qurilma ? 'Ulangan' : 'Ulanmagan'}"></i><strong>${esc(ism(e.id))}</strong><span class="kich">${[y.kech && `<b class="qizilm">${y.kech} kechikkan</b>`, y.ochiq && `${y.ochiq} jarayonda`, y.tek && `${y.tek} tekshiruvda`].filter(Boolean).join(', ') || '<span class="xira">Ochiq vazifasi yo\'q</span>'}</span>
+      <span class="yuk" aria-hidden="true"><i class="qizilf" style="width:${y.kech / eng * 100}%"></i><i class="kof" style="width:${y.ochiq / eng * 100}%"></i><i class="sariqf" style="width:${y.tek / eng * 100}%"></i></span></button>${men().admin || jamoam().includes(e.id) ? `<button class="tug kichik" data-a="yangi" data-kimga="${e.id}" aria-label="${esc(ism(e.id))}ga vazifa berish">+ Vazifa</button>` : ''}</div>`).join(''))}</div></div>`;
+  },
+  // Xodimning ish stoli: nimani birinchi qilish kerakligi tepada.
+  ishlarim(m) {
+    const f = (g) => m.filter(g), K = f(kech), B = f((x) => hol(x) === 'JARAYONDA' && kunFarq(x.muddat) <= 1), Q = f((x) => hol(x) === 'JARAYONDA' && kunFarq(x.muddat) > 1), T = f((x) => x.holat === 'TEKSHIRUVDA'), D = f((x) => x.holat === 'BAJARILDI').slice(0, 5), n = natija(men().id);
+    const b = (nom, r, izoh, rang) => (r.length ? blok(nom, r.length, izoh, r.map((x) => qator(x, { x: false })).join(''), '', rang) : '');
+    return sarl('Mening ishlarim', `${kun(new Date())}${n.foiz === null ? '' : ` · Natijam ${n.foiz}%`}`) + `<div class="tor">${K.length + B.length + Q.length ? '' : '<section class="karta"><p class="bosh-q">Hozir bajariladigan vazifa yo\'q. Yangi vazifa kelsa, shu yerda chiqadi.</p></section>'}
+    ${b('Kechikkan, birinchi shuni bajaring', K, '', 'qizil')}${b('Bugun va ertaga', B, '', 'sariq')}${b('Keyingi vazifalar', Q, '')}${b('Rahbar tekshirmoqda', T, 'Sizdan hozircha ish talab qilinmaydi')}${b("So'nggi bajarilganlar", D, '')}</div>`;
   },
   vazifalar() {
-    const r = saralangan();
-    const f = `<div class="filtr"><select id="f-holat" aria-label="Holat">${opt([['', 'Barcha holatlar'], ...Object.entries(HOLAT).map(([a, n]) => [a, n[0]])], H.holat)}</select>
-    <select id="f-muhim" aria-label="Muhimlik">${opt([['', 'Barcha darajalar'], ...Object.entries(MUHIM)], H.muhim)}</select>
-    <select id="f-xodim" aria-label="Xodim">${opt([['', 'Barcha xodimlar'], ...H.d.xodimlar.filter((x) => (men().admin && x.rol !== 'ADMIN' && bor(x)) || H.d.vazifalar.some((v) => masul(v).includes(x.id))).map((x) => [x.id, ism(x.id)])], H.xodim)}</select>
-    <select id="f-yon" aria-label="Yo'nalish">${opt([['', "Barcha yo'nalishlar"], ...Object.entries(YON), ['UMUMIY', 'Umumiy']], H.yon)}</select>
-    <button class="tug" data-a="tozala">Filtrni tozalash</button><button class="tug" data-a="kanban">${H.kanban ? "Ro'yxat" : 'Kanban'}</button></div>`;
-    return sarl('Vazifalar', r.length + ' ta vazifa', yangiT()) + f + (H.kanban
-      ? `<div class="kanban">${['KECH', 'JARAYONDA', 'TEKSHIRUVDA', 'BAJARILDI'].map((h) => { const g = r.filter((v) => hol(v) === h); return `<section><strong>${HOLAT[h][0]} (${g.length})</strong>${g.map(karta).join('')}</section>`; }).join('')}</div>`
-      : `<div class="royx">${r.map(karta).join('')}</div>${r.length ? '' : '<p class="kut">Bunday vazifa topilmadi.</p>'}`);
+    const r = filtrlangan(), l = r.filter(TAB[H.tab][1]), tn = H.tab === 'TEKSHIRUVDA' ? l.filter((v) => v.boshqara) : [], fl = H.xodim || H.muhim || H.yon || H.qidir;
+    const tabs = Object.entries(TAB).filter(([k, t]) => k !== 'BEKOR' || r.some(t[1]) || H.tab === 'BEKOR').map(([k, t]) => `<button data-tab="${k}" ${H.tab === k ? 'aria-current="true"' : ''}>${t[0]} <b class="${k === 'KECH' && r.some(kech) ? 'qizilm' : ''}">${r.filter(t[1]).length}</b></button>`).join('');
+    const f = `<div class="tabs">${tabs}</div><div class="filtr">
+    ${rahbar() ? `<select id="f-xodim" aria-label="Xodim">${opt([['', 'Barcha xodimlar'], ...H.d.xodimlar.filter((x) => (men().admin && x.rol !== 'ADMIN' && bor(x)) || H.d.vazifalar.some((v) => masul(v).includes(x.id))).map((x) => [x.id, ism(x.id)])], H.xodim)}</select>
+    <select id="f-yon" aria-label="Yo'nalish">${opt([['', "Barcha yo'nalishlar"], ...Object.entries(YON), ['UMUMIY', 'Umumiy']], H.yon)}</select>` : ''}
+    <select id="f-muhim" aria-label="Muhimlik">${opt([['', 'Barcha darajalar'], ...Object.entries(MUHIM)], H.muhim)}</select>${fl ? '<button class="tug" data-a="tozala">Filtrni tozalash</button>' : ''}
+    <div class="korin" role="group" aria-label="Ko'rinish">${[['royxat', "Ro'yxat"], ...(rahbar() ? [['xodim', "Xodimlar bo'yicha"]] : []), ['kanban', 'Ustunlar']].map(([k, n]) => `<button data-kor="${k}" aria-pressed="${H.kor === k}">${n}</button>`).join('')}</div></div>`;
+    const tanla = tn.length > 1 ? `<div class="tanla-p"><label><input type="checkbox" id="t-hamma" ${tn.every((v) => H.tanla.has(v.id)) ? 'checked' : ''}>Hammasini tanlash</label><button class="tug kichik ok" data-a="birdan" ${H.tanla.size ? '' : 'hidden'}>Tanlanganlarni tasdiqlash (${H.tanla.size})</button></div>` : '';
+    const bosh = '<p class="kut">Bu yerda vazifa yo\'q.</p>';
+    let ich;
+    if (H.kor === 'kanban') ich = `<div class="kanban">${['KECH', 'JARAYONDA', 'TEKSHIRUVDA', 'BAJARILDI'].map((h) => { const g = r.filter((v) => hol(v) === h); return `<section><h2>${TAB[h][0]} <span class="soni">${g.length}</span></h2>${g.slice(0, 40).map((v) => `<div class="karta kk">${qator(v)}</div>`).join('')}</section>`; }).join('')}</div>`;
+    else if (H.kor === 'xodim' && rahbar()) {
+      const e = [...new Set(l.flatMap(masul))].filter((i) => !H.xodim || i === H.xodim).map((i) => [i, l.filter((v) => masul(v).includes(i))]).sort((a, b) => b[1].filter(kech).length - a[1].filter(kech).length || b[1].length - a[1].length);
+      ich = e.map(([i, g]) => blok(esc(ism(i)), g.length, g.filter(kech).length ? `<b class="qizilm">${g.filter(kech).length} kechikkan</b>` : '', g.map((v) => qator(v, { x: false })).join(''))).join('') || bosh;
+    } else ich = `<section class="karta blok">${tanla}${l.map((v) => qator(v, { t: tn.length > 1 && v.boshqara })).join('') || bosh}</section>`;
+    return sarl('Vazifalar', `${H.kor === 'kanban' ? r.length : l.length} ta vazifa`, yangiT()) + f + ich;
   },
   tuzilma() {
     const f = H.d.xodimlar.filter((x) => x.faol === 'ha'), bosh = f.filter((x) => x.rol === 'ADMIN'), boshliq = (x) => f.some((y) => y.rahbar === x.id);
@@ -183,9 +239,12 @@ const KOR = {
     ${alohida.length ? `<section class="karta"><h2><span class="nish kul">Bosh rahbarga bevosita</span></h2><div class="past-x tekis">${alohida.map((y) => quti(y)).join('')}</div></section>` : ''}</div></div>`;
   },
   xodimlar() {
-    return sarl('Xodimlar', (() => { const u = Object.values(H.d.ulanish || {}); return `${u.length} ta faol hisob, ${u.filter((y) => y.qurilma).length} tasi ulangan, ${u.filter((y) => y.push).length} tasida bildirishnoma yoqilgan`; })(), '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<div class="royx">${H.d.xodimlar.filter(bor).map((x) => { const n = natija(x.id); return `<div class="karta"><div class="qator" style="padding-top:0">${av(x.id)}<div class="bosh"><strong>${esc(ism(x.id))}</strong><div class="kich xira">${esc(x.lavozim)}</div></div>${x.faol === 'ha' ? '' : '<span class="nish kul">Nofaol</span>'}</div>
-    <p class="kich" style="margin-bottom:8px"><strong>${lavozim(x)}</strong> ${yonN(x)}${odam(x.rahbar) ? `<br>Rahbari: ${esc(ism(x.rahbar))}` : ''}</p>${ulan(x)}<p class="kich uzun">${esc(x.email)}${x.telefon ? '<br>' + esc(x.telefon) : ''}</p><p class="kich xira" style="margin:10px 0">Faol ${n.faol} · Bajarildi ${n.bajarildi} · Kechikkan ${n.kech} · Natija ${n.foiz === null ? '-' : n.foiz + '%'}</p>
-    <button class="tug" data-x="${x.id}">Tahrirlash</button> <button class="tug" data-xv="${x.id}">Vazifalari</button></div>`; }).join('')}</div>`;
+    const u = Object.values(H.d.ulanish || {});
+    return sarl('Xodimlar', `${u.length} ta faol hisob, ${u.filter((y) => y.qurilma).length} tasi ulangan, ${u.filter((y) => y.push).length} tasida bildirishnoma yoqilgan`, '<button class="tug asos" data-a="xodim-yangi">Xodim qo\'shish</button>') + `<section class="karta blok">${H.d.xodimlar.filter(bor).map((x) => { const y = yuklama(x.id), n = natija(x.id); return `<div class="xr">${av(x.id)}
+    <div class="xr-k"><strong>${esc(ism(x.id))}</strong>${x.faol === 'ha' ? '' : ' <span class="nish kul">Nofaol</span>'}<div class="kich xira">${esc(x.lavozim)}</div><div class="kich uzun">${esc(x.email)}${x.telefon ? '<br>' + esc(x.telefon) : ''}</div></div>
+    <div class="kich"><strong>${lavozim(x)}</strong> ${yonN(x)}${odam(x.rahbar) ? `<br>Rahbari: ${esc(ism(x.rahbar))}` : ''}${ulan(x)}</div>
+    <button class="xr-s" data-xv="${x.id}" aria-label="${esc(ism(x.id))} vazifalari"><span><b class="${y.kech ? 'qizilm' : ''}">${y.kech}</b>kechikkan</span><span><b>${y.ochiq}</b>jarayonda</span><span><b>${y.tek}</b>tekshiruvda</span><span><b>${n.foiz === null ? '-' : n.foiz + '%'}</b>natija</span></button>
+    <span class="qa">${x.faol === 'ha' ? `<button class="tug kichik asos" data-a="yangi" data-kimga="${x.id}">+ Vazifa</button>` : ''}<button class="tug kichik" data-x="${x.id}">Tahrirlash</button></span></div>`; }).join('')}</section>`;
   },
   kalendar() {
     const o = H.oy || new Date(new Date().getFullYear(), new Date().getMonth(), 1), y = o.getFullYear(), m = o.getMonth(), bosh = (new Date(y, m, 1).getDay() + 6) % 7, soni = new Date(y, m + 1, 0).getDate();
@@ -193,8 +252,10 @@ const KOR = {
     return sarl(`${OY[m]} ${y}`, 'Vazifalar muddati bo\'yicha', '<div><button class="tug" data-oy="-1">Oldingi</button> <button class="tug" data-oy="0">Bugun</button> <button class="tug" data-oy="1">Keyingi</button></div>') + `<div class="oy">${['Du', 'Se', 'Cho', 'Pa', 'Ju', 'Sha', 'Ya'].map((x) => `<div class="hk">${x}</div>`).join('')}${'<div class="bosq"></div>'.repeat(bosh)}${[...Array(soni)].map((_, i) => { const k = `${y}-${p2(m + 1)}-${p2(i + 1)}`; return `<div class="${k === b ? 'bugun' : ''}"><span class="kich">${i + 1}</span>${H.d.vazifalar.filter((v) => v.holat !== 'BEKOR' && kk(v.muddat) === k).map((v) => `<button class="${HOLAT[hol(v)][1]}" data-v="${v.id}" title="${esc(v.nom)}">${esc(v.nom)}</button>`).join('')}</div>`; }).join('')}${'<div class="bosq"></div>'.repeat((7 - (bosh + soni) % 7) % 7)}</div>`;
   },
   hisobot() {
+    const v7 = H.d.vazifalar, son = [...Array(7)].map((_, i) => { const d = new Date(); d.setDate(d.getDate() - 6 + i); const k = kk(d); return [k, v7.filter((y) => kk(y.yaratilgan) === k).length, v7.filter((y) => y.topshirilgan && kk(y.topshirilgan) === k).length]; }), eng = Math.max(1, ...son.flatMap((y) => [y[1], y[2]]));
     const x = kuzat();
-    return sarl('Hisobotlar', "Xodimlar bo'yicha umumiy natija", '<button class="tug" data-a="csv">Excel uchun yuklash (CSV)</button>') + `<div class="karta ox"><table><thead><tr><th>Xodim</th><th class="r">Jami</th><th class="r">Faol</th><th class="r">Bajarildi</th><th class="r">Muddatida</th><th class="r">Kechikkan</th><th class="r">Natija</th></tr></thead><tbody>${x.map((e) => { const n = natija(e.id); return `<tr><td>${esc(ism(e.id))}<div class="kich xira">${esc(e.lavozim)}</div></td><td class="r">${n.jami}</td><td class="r">${n.faol}</td><td class="r">${n.bajarildi}</td><td class="r">${n.vaqtida}</td><td class="r">${n.kech}</td><td class="r"><strong>${n.foiz === null ? '-' : n.foiz + '%'}</strong></td></tr>`; }).join('')}</tbody></table></div><p class="kich xira" style="margin-top:12px">Natija: muddatida bajarilgan vazifa 1 ball, kechikib bajarilgani 0,5 ball, muddati o'tib bajarilmagani 0 ball. Muddati kelmagan vazifalar hisobga olinmaydi.${men().admin ? '' : " Foiz faqat sizga ko'rinadigan vazifalar bo'yicha hisoblangan."}</p>`;
+    return sarl('Hisobotlar', "Xodimlar bo'yicha umumiy natija", '<button class="tug" data-a="csv">Excel uchun yuklash (CSV)</button>') + `<div class="karta ox"><table><thead><tr><th>Xodim</th><th class="r">Jami</th><th class="r">Faol</th><th class="r">Bajarildi</th><th class="r">Muddatida</th><th class="r">Kechikkan</th><th class="r">Natija</th></tr></thead><tbody>${x.map((e) => { const n = natija(e.id); return `<tr><td>${esc(ism(e.id))}<div class="kich xira">${esc(e.lavozim)}</div></td><td class="r">${n.jami}</td><td class="r">${n.faol}</td><td class="r">${n.bajarildi}</td><td class="r">${n.vaqtida}</td><td class="r">${n.kech}</td><td class="r"><strong>${n.foiz === null ? '-' : n.foiz + '%'}</strong></td></tr>`; }).join('')}</tbody></table></div><p class="kich xira" style="margin-top:12px">Natija: muddatida bajarilgan vazifa 1 ball, kechikib bajarilgani 0,5 ball, muddati o'tib bajarilmagani 0 ball. Muddati kelmagan vazifalar hisobga olinmaydi.${men().admin ? '' : " Foiz faqat sizga ko'rinadigan vazifalar bo'yicha hisoblangan."}</p>
+    <div class="karta" style="margin-top:16px"><h2>So'nggi 7 kun <span class="kich xira"><i class="belgi b"></i>Bajarildi<i class="belgi"></i>Berildi</span></h2><div class="ust">${son.map(([k, a, b]) => `<div><div class="juft"><i class="b" style="height:${b / eng * 100}%"></i><i style="height:${a / eng * 100}%"></i></div><span class="kich xira">${k.slice(8)}.${k.slice(5, 7)}<br>${b} / ${a}</span></div>`).join('')}</div></div>`;
   },
   tarix() { return sarl('Faoliyat tarixi', "So'nggi 300 ta amal") + `<div class="karta">${H.d.tarix.map((t) => `<div class="qator">${av(t.kim)}<div class="bosh"><strong>${esc(t.amal)}</strong><div class="uzun">${esc(t.tafsilot)}</div><div class="kich xira">${esc(ism(t.kim))}</div></div><span class="kich xira">${vaqt(t.yaratilgan)}</span></div>`).join('') || '<p class="xira">Hali amal yo\'q.</p>'}</div>`; },
   sozlama() {
@@ -219,17 +280,17 @@ function vazifaOyna(id) {
   ${v.rahbar_izohi ? `<section><h2>Rahbar izohi</h2><p class="uzun">${esc(v.rahbar_izohi)}</p></section>` : ''}
   <section><h2>Fayllar (${fl.length})</h2>${fl.map((f) => `<div class="qator"><div class="bosh"><strong class="uzun">${esc(f.nom)}</strong><div class="kich xira">${esc(ism(f.yuklagan))}, ${vaqt(f.yaratilgan)}, ${Math.max(1, Math.round(f.hajm / 1024))} KB</div></div><button class="tug" data-f="${f.id}">Yuklab olish</button>${a || f.yuklagan === men().id ? `<button class="tug xavf" data-fo="${f.id}">O'chirish</button>` : ''}</div>`).join('')}<label class="kich" style="margin-top:12px">Fayl biriktirish (10 MB gacha)<input type="file" id="fayl" data-id="${id}"></label></section>
   <section><h2>Izohlar (${iz.length})</h2>${iz.map((i) => `<div class="izoh">${av(i.muallif)}<div><span class="kich xira">${esc(ism(i.muallif))}, ${vaqt(i.yaratilgan)}</span><div class="uzun">${esc(i.matn)}</div></div></div>`).join('')}<label>Yangi izoh<textarea id="izoh">${esc(qoralama)}</textarea></label><button class="tug" data-izoh="${id}">Izohni yuborish</button></section></div>
-  <div class="oy-past">${v.holat === 'JARAYONDA' && (meniki || a) ? `<button class="tug ok" data-q="topshir" data-id="${id}">Bajarildi</button>` : ''}${a ? `${v.holat === 'TEKSHIRUVDA' ? `<button class="tug ok" data-q="tasdiqla" data-id="${id}">Tasdiqlash</button>` : ''}${v.holat !== 'JARAYONDA' ? `<button class="tug" data-a="qaytar" data-id="${id}">Qayta ishlash</button>` : ''}<button class="tug" data-a="tahrir" data-id="${id}">Tahrirlash</button>${v.holat === 'JARAYONDA' ? `<button class="tug" data-a="sora" data-q2="bekor" data-id="${id}">Bekor qilish</button>` : ''}<button class="tug xavf" data-a="sora" data-q2="vazifaOchir" data-id="${id}">O'chirish</button>` : ''}</div>`, id);
+  <div class="oy-past">${v.holat === 'JARAYONDA' && (meniki || a) ? `<button class="tug ok" data-a="topshir" data-id="${id}">Bajarildi</button>` : ''}${v.holat === 'JARAYONDA' && rahbar() && masul(v).some((x) => x !== men().id) ? `<button class="tug" data-q="eslat" data-id="${id}">Eslatish</button>` : ''}${a ? `${v.holat === 'TEKSHIRUVDA' ? `<button class="tug ok" data-q="tasdiqla" data-id="${id}">Tasdiqlash</button>` : ''}${v.holat !== 'JARAYONDA' ? `<button class="tug" data-a="qaytar" data-id="${id}">Qayta ishlash</button>` : ''}<button class="tug" data-a="tahrir" data-id="${id}">Tahrirlash</button>${v.holat === 'JARAYONDA' ? `<button class="tug" data-a="sora" data-q2="bekor" data-id="${id}">Bekor qilish</button>` : ''}<button class="tug xavf" data-a="sora" data-q2="vazifaOchir" data-id="${id}">O'chirish</button>` : ''}</div>`, id);
 }
-function vazifaForma(v) {
-  const m = v ? masul(v) : [], s = new Date(); s.setDate(s.getDate() + 3); s.setHours(18, 0, 0, 0);
+function vazifaForma(v, kimga) {
+  const m = v ? masul(v) : kimga ? [kimga] : [], s = new Date(); s.setDate(s.getDate() + 3); s.setHours(18, 0, 0, 0);
   const kat = [...new Set(['Umumiy', 'Sud', 'Shartnoma', ...H.d.vazifalar.map((x) => x.kategoriya)])];
   och(`<form id="f-vazifa" data-id="${v?.id || ''}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">${v ? 'Vazifani tahrirlash' : 'Yangi vazifa'}</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana">
   <label>Nomi<input id="v-nom" required maxlength="300" value="${esc(v?.nom)}"></label><label>Tavsif<textarea id="v-tavsif">${esc(v?.tavsif)}</textarea></label>
   <fieldset><legend>Mas'ul xodimlar</legend><div class="tanla">${H.d.xodimlar.filter((x) => x.faol === 'ha' && (men().admin || jamoam().includes(x.id) || m.includes(x.id))).map((x) => `<label><input type="checkbox" name="masul" value="${x.id}" ${m.includes(x.id) ? 'checked' : ''}>${esc(ism(x.id))}</label>`).join('')}</div></fieldset>
   <div class="jam"><label>Boshlanish<input type="datetime-local" id="v-bosh" required value="${maydon(v?.boshlanish || new Date())}"></label><label>Muddat<input type="datetime-local" id="v-muddat" required value="${maydon(v?.muddat || s)}"></label>
   <label>Muhimlik<select id="v-muhim">${opt(Object.entries(MUHIM), v?.muhimlik || 'ORTA')}</select></label><label>Kategoriya<input id="v-kat" list="kat" maxlength="60" value="${esc(v?.kategoriya || 'Umumiy')}"><datalist id="kat">${kat.map((k) => `<option value="${esc(k)}">`).join('')}</datalist></label></div>
-  ${men().admin ? `<label>Yo'nalish<select id="v-yon">${opt([['', 'Umumiy'], ...Object.entries(YON)], v?.yonalish || '')}</select></label>` : `<p style="margin-bottom:14px">Yo'nalish: ${yonN(men()) || 'Umumiy'}</p>`}
+  ${men().admin ? `<label>Yo'nalish<select id="v-yon">${opt([['', 'Umumiy'], ...Object.entries(YON)], v ? v.yonalish : odam(kimga)?.yonalish || '')}</select></label>` : `<p style="margin-bottom:14px">Yo'nalish: ${yonN(men()) || 'Umumiy'}</p>`}
   <label>Rahbar izohi<textarea id="v-izoh">${esc(v?.rahbar_izohi)}</textarea></label><p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">${v ? 'Saqlash' : 'Vazifani berish'}</button></div></form>`);
 }
 function xodimForma(x) {
@@ -281,14 +342,17 @@ addEventListener('appinstalled', () => { H.orn = null; xabar("Ilova o'rnatildi."
 function yurit(s) { H.sahifa = s; $('aside')?.classList.remove('ochiq'); chiz(); scrollTo(0, 0); }
 const AMAL = {
   qayta: () => location.reload(), 'boshqa-email': () => kirishChiz(false), menyu: () => $('aside').classList.toggle('ochiq'), yop: () => oyna.close(),
-  yangi: () => vazifaForma(), 'xodim-yangi': () => xodimForma(), 'xodim-och': (t) => xodimOchirForma(odam(t.dataset.id)), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
-  kanban: () => { H.kanban = !H.kanban; chiz(); }, tozala: () => { H.holat = H.xodim = H.muhim = H.yon = H.qidir = ''; chiz(); },
+  yangi: (t) => vazifaForma(null, t.dataset.kimga), 'xodim-yangi': () => xodimForma(), 'xodim-och': (t) => xodimOchirForma(odam(t.dataset.id)), xabarlar: xabarlarOyna, tahrir: (t) => vazifaForma(vz(t.dataset.id)),
+  tozala: () => { H.xodim = H.muhim = H.yon = H.qidir = ''; chiz(); },
   oqildi: async (t) => { if (await amal(t, 'oqildi', {})) xabarlarOyna(); },
   chiqish: async (t) => { t.disabled = true; try { await OBUNA?.unsubscribe(); } catch {} OBUNA = null; try { await sorov('chiqish'); } catch {} navigator.clearAppBadge?.().catch(() => {}); kirishga(); },
   ornat: async () => { const o = H.orn; H.orn = null; await o.prompt(); chiz(); },
   push: (t) => { t.disabled = true; pushYoq().catch((e) => { t.disabled = false; xabar('Yoqib bo\'lmadi: ' + e.message, true); }); },
   sinov: (t) => amal(t, 'sinov', {}, 'Sinov xabari yuborildi.'),
   'banner-yop': () => { try { localStorage.bannerYop = '1'; } catch {} bannerla(); chiz(); },
+  topshir: (t) => och(`<form id="f-topshir" data-id="${t.dataset.id}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">Vazifa bajarildimi?</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana"><p style="margin-bottom:16px"><strong>${esc(vz(t.dataset.id).nom)}</strong></p><label>Natija haqida qisqacha (ixtiyoriy)<textarea id="tp-izoh"></textarea></label><p class="xira">Rahbarga xabar boradi, u tekshirib tasdiqlaydi.${vz(t.dataset.id).qaytarish_sababi ? ` Avval shu sabab bilan qaytarilgan: ${esc(vz(t.dataset.id).qaytarish_sababi)}` : ''}</p><p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug ok">Ha, topshirish</button></div></form>`),
+  muddat: (t) => { const v = vz(t.dataset.id); och(`<form id="f-muddat" data-id="${v.id}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">Muddatni o'zgartirish</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana"><p style="margin-bottom:6px"><strong>${esc(v.nom)}</strong></p><p class="xira" style="margin-bottom:16px">Hozirgi muddat: ${vaqt(v.muddat)}</p><div class="tez">${[[1, 'Ertaga'], [3, '3 kun'], [7, '1 hafta'], [14, '2 hafta']].map(([k, n]) => `<button type="button" class="tug" data-kun="${k}">${n}</button>`).join('')}</div><label>Yangi muddat<input type="datetime-local" id="m-muddat" required value="${maydon(kunKeyin(3))}"></label><p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">Saqlash</button></div></form>`); },
+  birdan: (t) => amal(t, 'tasdiqla', { ids: [...H.tanla] }, `${H.tanla.size} ta vazifa tasdiqlandi.`),
   qaytar: (t) => och(`<form id="f-qaytar" data-id="${t.dataset.id}" class="oy-ich"><div class="oy-bosh"><h1 class="bosh">Qayta ishlashga qaytarish</h1>${yop.replace('<button', '<button type="button"')}</div><div class="oy-tana"><label>Sababi<textarea id="q-sabab" required></textarea></label><p class="xatolik" role="alert"></p></div><div class="oy-past"><button class="tug asos">Qaytarish</button></div></form>`),
   sora: (t) => { const [a, b, c] = SORA[t.dataset.q2]; och(`<div class="oy-bosh"><h1 class="bosh">${a}</h1></div><div class="oy-tana"><p><strong>${esc(vz(t.dataset.id).nom)}</strong></p><p>${b}</p></div><div class="oy-past"><button class="tug xavf" data-q="${t.dataset.q2}" data-id="${t.dataset.id}" data-yop="1">${c}</button><button class="tug" data-v="${t.dataset.id}">Orqaga</button></div>`); },
   csv: () => {
@@ -297,16 +361,21 @@ const AMAL = {
     saqla(new Blob(['\ufeff' + r.map((x) => x.map(q).join(';')).join('\r\n')], { type: 'text/csv' }), `JAMOA hisobot ${kk(new Date())}.csv`);
   },
 };
+const kunKeyin = (n) => { const d = new Date(); d.setDate(d.getDate() + n); d.setHours(18, 0, 0, 0); return d; };
 function saqla(blob, nom) { const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = nom; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); }
-const GAP = { topshir: 'Vazifa topshirildi, rahbarga xabar ketdi.', tasdiqla: 'Vazifa tasdiqlandi.', bekor: 'Vazifa bekor qilindi.', vazifaOchir: "Vazifa o'chirildi." };
+const yuklamaBor = (id) => { const y = yuklama(id); return y.ochiq + y.kech + y.tek > 0; };
+const GAP = { eslat: 'Xodimga eslatma yuborildi.', tasdiqla: 'Vazifa tasdiqlandi.', bekor: 'Vazifa bekor qilindi.', vazifaOchir: "Vazifa o'chirildi." };
 document.addEventListener('click', async (e) => {
   if (e.target === oyna) return oyna.close();
   const t = e.target.closest('button'); if (!t) { if ($('aside.ochiq') && !e.target.closest('aside')) $('aside').classList.remove('ochiq'); return; }
   const d = t.dataset;
   if (d.a) return AMAL[d.a](t);
   if (d.s) return yurit(d.s);
-  if (d.h !== undefined) { H.holat = d.h; return yurit('vazifalar'); }
-  if (d.xv) { H.xodim = d.xv; H.holat = ''; return yurit('vazifalar'); }
+  if (d.h !== undefined) { H.tab = d.h; H.xodim = H.yon = H.muhim = H.qidir = ''; if (H.kor === 'kanban') H.kor = 'royxat'; return yurit('vazifalar'); }
+  if (d.xv) { H.xodim = d.xv; H.tab = yuklamaBor(d.xv) ? 'OCHIQ' : 'HAMMASI'; H.yon = H.muhim = H.qidir = ''; if (H.kor === 'xodim') H.kor = 'royxat'; return yurit('vazifalar'); }
+  if (d.tab) { H.tab = d.tab; H.tanla.clear(); if (H.kor === 'kanban') H.kor = 'royxat'; return chiz(); }
+  if (d.kor) { H.kor = d.kor; try { localStorage.kor = d.kor; } catch {} return chiz(); }
+  if (d.kun) { $('#m-muddat').value = maydon(kunKeyin(Number(d.kun))); return; }
   if (d.oy !== undefined) { const o = H.oy || new Date(); H.oy = d.oy === '0' ? null : new Date(o.getFullYear(), o.getMonth() + Number(d.oy), 1); return chiz(); }
   if (d.x) return xodimForma(odam(d.x));
   if (d.v) return vazifaOyna(d.v);
@@ -335,17 +404,21 @@ document.addEventListener('submit', async (e) => {
     await amal(t, id ? 'vazifaTahrir' : 'vazifaYarat', { id, nom: q('v-nom'), tavsif: q('v-tavsif'), masullar: m, boshlanish: new Date(q('v-bosh')).toISOString(), muddat: new Date(q('v-muddat')).toISOString(), muhimlik: q('v-muhim'), kategoriya: q('v-kat'), yonalish: $('#v-yon')?.value, rahbar_izohi: q('v-izoh') }, id ? "O'zgarish saqlandi." : 'Vazifa berildi, xodimga xabar ketdi.', yopil);
   } else if (f.id === 'f-xodim') await amal(t, 'xodimSaqla', { id, ism: q('x-ism'), familiya: q('x-fam'), email: q('x-email'), telefon: q('x-tel'), lavozim: q('x-lav'), rol: q('x-rol'), yonalish: q('x-yon'), rahbar: q('x-rah'), faol: $('#x-faol') ? $('#x-faol').checked : true }, 'Saqlandi.', yopil);
   else if (f.id === 'f-xodim-och') await amal(t, 'xodimOchir', { id, kimga: $('#xo-kimga')?.value || '' }, "Xodim o'chirildi.", yopil);
+  else if (f.id === 'f-topshir') await amal(t, 'topshir', { id, izoh: q('tp-izoh') }, 'Vazifa topshirildi, rahbarga xabar ketdi.', yopil);
+  else if (f.id === 'f-muddat') await amal(t, 'muddat', { id, muddat: new Date(q('m-muddat')).toISOString() }, "Muddat o'zgardi, xodimga xabar ketdi.", yopil);
   else if (f.id === 'f-qaytar') await amal(t, 'qaytar', { id, sabab: q('q-sabab') }, 'Vazifa xodimga qaytarildi.', yopil);
 });
 document.addEventListener('input', (e) => {
   const t = e.target;
-  if (t.id === 'qidir') { H.qidir = t.value; if (H.sahifa !== 'vazifalar') H.sahifa = 'vazifalar'; chiz(); }
+  if (t.id === 'qidir') { H.qidir = t.value; H.tab = 'HAMMASI'; if (H.sahifa !== 'vazifalar') H.sahifa = 'vazifalar'; chiz(); }
   if (t.id === 'jar') $('#jf').textContent = t.value;
 });
 document.addEventListener('change', async (e) => {
-  const t = e.target, k = { 'f-holat': 'holat', 'f-muhim': 'muhim', 'f-xodim': 'xodim', 'f-yon': 'yon' }[t.id];
+  const t = e.target, k = { 'f-muhim': 'muhim', 'f-xodim': 'xodim', 'f-yon': 'yon' }[t.id];
   if (k) { H[k] = t.value; return chiz(); }
   if (t.name === 'masul' && $('#v-yon') && !$('#v-yon').value) { const y = [...new Set([...document.querySelectorAll('[name=masul]:checked')].map((c) => odam(c.value).yonalish))]; if (y.length === 1) $('#v-yon').value = y[0] || ''; return; }
+  if (t.dataset.t) { t.checked ? H.tanla.add(t.dataset.t) : H.tanla.delete(t.dataset.t); return chiz(); }
+  if (t.id === 't-hamma') { const l = filtrlangan().filter((v) => v.holat === 'TEKSHIRUVDA' && v.boshqara); H.tanla = new Set(t.checked ? l.map((v) => v.id) : []); return chiz(); }
   if (t.id === 'jar') return amal(null, 'jarayon', { id: t.dataset.id, jarayon: Number(t.value) });
   if (t.id === 'fayl' && t.files[0]) {
     const f = t.files[0]; if (f.size > 10485760) { t.value = ''; return xabar('Fayl 10 MB dan katta.', true); }

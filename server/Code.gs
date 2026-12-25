@@ -205,7 +205,8 @@ function doPost(e) {
     NAVBAT_.length = 0;
     const r = qulfda_(() => { const j = YOZISH[b.amal](b, men); versiya_(true); return j; });
     try { xabarTarqat_(); } catch (x) { console.error(x); }
-    return javob_({ ok: true, r: r || {} });
+    // Yangilangan ma'lumot shu javobning o'zida ketadi, ilova ikkinchi marta so'ramaydi.
+    return javob_({ ok: true, r: r || {}, d: b.amal === 'chiqish' ? null : OQISH.hammasi(b, kim_(b.token)) });
   } catch (x) {
     if (!(x instanceof Xato)) console.error(x && x.stack || x);
     return javob_({ ok: false, xato: x instanceof Xato ? x.message : 'Serverda xato. Birozdan keyin qayta urining.' });
@@ -360,11 +361,30 @@ const YOZISH = {
     bildir_(rahbarlar_(v), men, v, 'bajarildi', 'Vazifa bajarildi', ism_(men) + ': ' + v.nom);
   },
   tasdiqla: (b, men) => {
-    const v = boshqar_(b.id, men);
-    if (v.holat !== 'TEKSHIRUVDA') throw new Xato('Vazifa hali topshirilmagan.');
-    yangila_('Vazifalar', v, { holat: 'BAJARILDI', tasdiqlangan: hozir_() });
-    tarix_(men, v, 'Vazifa tasdiqlandi');
-    bildir_(masul_(v), men, v, 'tasdiq', 'Vazifa tasdiqlandi', v.nom);
+    const vs = (Array.isArray(b.ids) ? b.ids.slice(0, 50) : [b.id]).map((i) => boshqar_(i, men));
+    if (!vs.length || vs.some((v) => v.holat !== 'TEKSHIRUVDA')) throw new Xato('Vazifa hali topshirilmagan yoki allaqachon tasdiqlangan.');
+    vs.forEach((v) => {
+      yangila_('Vazifalar', v, { holat: 'BAJARILDI', tasdiqlangan: hozir_() });
+      tarix_(men, v, 'Vazifa tasdiqlandi');
+      bildir_(masul_(v), men, v, 'tasdiq', 'Vazifa tasdiqlandi', v.nom);
+    });
+  },
+  eslat: (b, men) => {
+    const v = vazifa_(b.id, men), k = 'E_' + v.id;
+    if (!boshqaradi_(v, men) && !nazorat_(v, men)) throw new Xato('Eslatmani faqat rahbar yuboradi.');
+    if (v.holat !== 'JARAYONDA') throw new Xato('Bu vazifa hozir jarayonda emas.');
+    if (kesh_().get(k)) throw new Xato("Bu vazifa bo'yicha yaqinda eslatilgan. Bir soatdan keyin yana yuborish mumkin.");
+    kesh_().put(k, '1', 3600);
+    tarix_(men, v, 'Eslatma yuborildi');
+    bildir_(masul_(v), men, v, 'eslatma', v.muddat < hozir_() ? "Muddati o'tgan vazifa" : 'Vazifa haqida eslatma', v.nom);
+  },
+  muddat: (b, men) => {
+    const v = boshqar_(b.id, men), m = sana_(b.muddat);
+    if (v.holat !== 'JARAYONDA') throw new Xato('Bu vazifa hozir jarayonda emas.');
+    if (!m || m <= hozir_() || m <= v.boshlanish) throw new Xato("Kelgusi sanani tanlang.");
+    yangila_('Vazifalar', v, { muddat: m });
+    tarix_(men, v, "Muddat o'zgartirildi");
+    bildir_(masul_(v), men, v, 'muddat', "Vazifa muddati o'zgardi", v.nom);
   },
   qaytar: (b, men) => {
     const v = boshqar_(b.id, men), s = kes_(b.sabab, 4000);
@@ -508,10 +528,12 @@ function xabarTarqat_() {
     });
   }
   const x = oqi_('Xodimlar');
-  NAVBAT_.forEach((n) => {
-    if (bor[n.kimga] || !n.email || MailApp.getRemainingDailyQuota() < 25) return; // 25 ta xat kirish kodlariga qoladi
-    const k = x.find((y) => y.id === n.kimga);
-    if (k && k.faol === 'ha') MailApp.sendEmail({ to: k.email, name: 'JAMOA', subject: n.sarlavha, body: n.matn + '\n\nOchish: ' + SAYT });
+  Object.keys(kerak).forEach((id) => {
+    const n = NAVBAT_.filter((y) => y.kimga === id && y.email);
+    if (bor[id] || !n.length || MailApp.getRemainingDailyQuota() < 25) return; // 25 ta xat kirish kodlariga qoladi
+    const k = x.find((y) => y.id === id);
+    if (k && k.faol === 'ha') MailApp.sendEmail({ to: k.email, name: 'JAMOA', subject: n.length > 1 ? n.length + ' ta yangi xabar' : n[0].sarlavha,
+      body: n.map((y) => (n.length > 1 ? y.sarlavha + ': ' : '') + y.matn).join('\n') + '\n\nOchish: ' + SAYT });
   });
 }
 
