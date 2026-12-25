@@ -1,8 +1,8 @@
 'use strict';
 importScripts('ombor.js');
-const KESH = 'jamoa-v3';
+const KESH = 'jamoa-v4';
 const FAYL = ['./', 'index.html', 'style.css', 'ombor.js', 'app.js', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png'];
-self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL))); self.skipWaiting(); });
+self.addEventListener('install', (e) => { e.waitUntil(caches.open(KESH).then((c) => c.addAll(FAYL.map((f) => new Request(f, { cache: 'reload' }))))); self.skipWaiting(); });
 self.addEventListener('activate', (e) => e.waitUntil((async () => {
   for (const k of await caches.keys()) if (k !== KESH) await caches.delete(k);
   await clients.claim();
@@ -13,7 +13,7 @@ self.addEventListener('fetch', (e) => {
   if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   e.respondWith((async () => {
     try {
-      const r = await fetch(e.request);
+      const r = await fetch(u.href, { cache: 'no-cache' }); // brauzer keshidagi eski fayl emas, serverdagi oxirgisi
       if (r.ok) (await caches.open(KESH)).put(e.request, r.clone());
       return r;
     } catch (x) { return (await caches.match(e.request, { ignoreSearch: true })) || Response.error(); }

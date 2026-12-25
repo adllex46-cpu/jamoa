@@ -355,7 +355,16 @@ setInterval(tekshir, 45000);
 
 (async () => {
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    // Yangi versiya chiqsa, ilova o'zi yangilanadi. Oyna ochiq bo'lsa, yozilgani yo'qolmasligi uchun yopilishini kutadi.
+    let oldin = !!navigator.serviceWorker.controller, tek = Date.now();
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!oldin) { oldin = true; return; }
+      if (oyna.open) oyna.addEventListener('close', () => location.reload(), { once: true }); else location.reload();
+    });
+    const royxat = navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' });
+    royxat.catch(() => {});
+    const tekshirV = () => { if (!document.hidden && Date.now() - tek > 300000) { tek = Date.now(); royxat.then((r) => r.update()).catch(() => {}); } };
+    document.addEventListener('visibilitychange', tekshirV); setInterval(tekshirV, 600000);
     navigator.serviceWorker.addEventListener('message', async (e) => { await tekshir(); if (e.data?.och && H.d) vazifaOyna(e.data.och); });
     try { OBUNA = await (await navigator.serviceWorker.getRegistration())?.pushManager?.getSubscription() || null; } catch {}
   }
